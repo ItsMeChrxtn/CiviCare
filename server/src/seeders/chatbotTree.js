@@ -132,9 +132,9 @@ const CHATBOT_TREE = [
     label: 'Events',
     labelTl: 'Mga Event',
     response:
-      'Open Events & Activities to see this month\'s barangay events. Tap an event to view details and join. You can download your certificate after attending.',
+      'Open Events & Activities to see this month\'s barangay events. Tap an event to view details and join. Joining gives you an attendance QR code; show it to the barangay staff at the event to record your attendance.',
     responseTl:
-      'Buksan ang Events & Activities para makita ang mga event ng barangay ngayong buwan. I-tap ang event para makita ang detalye at sumali. Maaari mong i-download ang certificate pagkatapos dumalo.',
+      'Buksan ang Events & Activities para makita ang mga event ng barangay ngayong buwan. I-tap ang event para makita ang detalye at sumali. Pagsali mo, magkakaroon ka ng attendance QR code; ipakita ito sa staff ng barangay sa event para maitala ang iyong attendance.',
   },
   {
     label: 'Donation',

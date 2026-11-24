@@ -5,7 +5,7 @@ import { SERVICE_DOCUMENTS } from '../../utils/constants';
 const SERVICES = [
   { icon: FiAlertTriangle, title: 'Incident Reporting', desc: 'Report fires, floods, accidents, and other incidents with geo-tagged location and photo evidence. Track status from Pending to Resolved.' },
   { icon: FiFileText, title: 'Document Requests', desc: 'Request official barangay documents online and download a QR-verifiable PDF once approved.', list: SERVICE_DOCUMENTS.map((d) => d.label) },
-  { icon: FiCalendar, title: 'Community Events', desc: 'Browse and register for barangay events, check in via QR code, and receive a digital certificate of participation.' },
+  { icon: FiCalendar, title: 'Community Events', desc: 'Browse and register for barangay events. Joining gives you an attendance QR code that staff scan to record your attendance.' },
   { icon: FiMap, title: 'Evacuation Map', desc: 'View an interactive map of evacuation centers, evacuation routes, safe areas, and emergency facilities.' },
   { icon: FiPhoneCall, title: 'Emergency Hub', desc: 'Access disaster guides (flood, fire, earthquake, typhoon), hotline directories, and evacuation maps in one place.' },
   { icon: FiMessageSquare, title: 'Feedback & FAQ', desc: 'Submit feedback or complaints and find answers to common questions in the FAQ.' },

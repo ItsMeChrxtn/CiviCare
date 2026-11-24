@@ -149,11 +149,11 @@ const ensureSuperAdmin = async () => {
 };
 
 // Panel revision: the Assistant's steps for incident reports and donations follow the new forms.
-const refreshAssistantSteps = async () => {
+const refreshFaqAnswers = async (labels) => {
   const Chatbot = require('../models/Chatbot');
   const { CHATBOT_TREE } = require('../seeders/chatbotTree');
   const flat = (nodes) => nodes.flatMap((n) => [n, ...flat(n.children || [])]);
-  const nodes = flat(CHATBOT_TREE).filter((n) => ['Reporting steps', 'Donation'].includes(n.label));
+  const nodes = flat(CHATBOT_TREE).filter((n) => labels.includes(n.label));
   await Promise.all(nodes.map(({ label, response, responseTl }) => Chatbot.updateOne({ label }, { response, responseTl })));
 };
 
@@ -164,8 +164,10 @@ const runStartupTasks = async () => {
     await migrateFaqsToAssistant();
     await runOnce('2026-10-panel-map', recenterMapAndPinEvacuationCenter);
     await runOnce('2026-10-panel-assistant', updateAssistantTopics);
-    await runOnce('2026-11-panel-assistant', refreshAssistantSteps);
+    await runOnce('2026-11-panel-assistant', () => refreshFaqAnswers(['Reporting steps', 'Donation']));
     await runOnce('2026-11-barangay-certificate', renameClearanceInFaq);
+    // Panel revision: events give an attendance QR code instead of a certificate.
+    await runOnce('2026-11-event-attendance-qr', () => refreshFaqAnswers(['Events']));
     await ensureSuperAdmin();
   } catch (err) {
     console.error('[Bootstrap] Startup task failed:', err.message);

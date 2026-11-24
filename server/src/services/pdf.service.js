@@ -80,35 +80,4 @@ const generateDocumentPdf = async ({ type, referenceCode, residentName, purpose,
   });
 };
 
-/** Renders a landscape certificate of participation for an event attendee. */
-const generateCertificatePdf = async ({ residentName, eventTitle, eventDate, barangayName }) =>
-  new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 50 });
-    const chunks = [];
-    doc.on('data', (chunk) => chunks.push(chunk));
-    doc.on('end', () => resolve(Buffer.concat(chunks)));
-    doc.on('error', reject);
-
-    doc.lineWidth(3).rect(20, 20, doc.page.width - 40, doc.page.height - 40).stroke('#0f766e');
-
-    doc.fontSize(10).font('Helvetica').text(barangayName || 'Barangay', { align: 'center' });
-    doc.moveDown(2);
-    doc.fontSize(28).font('Helvetica-Bold').text('CERTIFICATE OF PARTICIPATION', { align: 'center' });
-    doc.moveDown(1.5);
-    doc.fontSize(12).font('Helvetica').text('This certificate is proudly presented to', { align: 'center' });
-    doc.moveDown(0.5);
-    doc.fontSize(22).font('Helvetica-Bold').text(residentName, { align: 'center' });
-    doc.moveDown(0.5);
-    doc
-      .fontSize(12)
-      .font('Helvetica')
-      .text(`for actively participating in "${eventTitle}" held on ${eventDate}.`, { align: 'center' });
-
-    doc.moveDown(4);
-    doc.text('_____________________________', 100, doc.y, { align: 'left' });
-    doc.text('Barangay Captain', 100, doc.y + 5);
-
-    doc.end();
-  });
-
-module.exports = { generateDocumentPdf, generateCertificatePdf };
+module.exports = { generateDocumentPdf };

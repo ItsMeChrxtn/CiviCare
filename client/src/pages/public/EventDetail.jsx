@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useParams, Link, Navigate, useLocation } from 'react-router-dom';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
-import { FiArrowLeft, FiMapPin, FiCalendar, FiDownload } from 'react-icons/fi';
+import { FiArrowLeft, FiMapPin, FiCalendar, FiDownload, FiCheckCircle } from 'react-icons/fi';
 import api from '../../utils/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePreferences } from '../../contexts/PreferencesContext';
@@ -55,14 +55,8 @@ const EventDetail = () => {
     }
   };
 
-  const downloadCertificate = async () => {
-    try {
-      const { data } = await api.post(`/events/${id}/certificate`);
-      window.open(data.data.url, '_blank');
-    } catch (err) {
-      toast.error(err.response?.data?.message || t('events.certNotYet'));
-    }
-  };
+  const qr = event.attendanceQr;
+  const qrFileName = `CiviCare-attendance-${event.title.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '')}.png`;
 
   return (
     <div className={`mx-auto max-w-4xl animate-fadeIn ${inPortal ? '' : 'px-4 py-16 lg:px-8'}`}>
@@ -114,12 +108,38 @@ const EventDetail = () => {
             <button onClick={handleLeave} disabled={busy} className="btn-secondary">
               {t('events.cancelRegistration')}
             </button>
-            <button onClick={downloadCertificate} className="btn-primary">
-              <FiDownload /> {t('events.downloadCert')}
-            </button>
           </>
         )}
       </div>
+
+      {/* Panel revision: joining gives the resident an attendance QR code for this event. */}
+      {user?.role === 'resident' && event.isRegistered && qr && (
+        <section className="card mt-6 flex flex-col items-center gap-5 p-5 sm:flex-row sm:items-start" aria-labelledby="attendance-qr">
+          <img src={qr.qrDataUrl} alt={t('events.qrTitle')} className="h-48 w-48 shrink-0 rounded-xl border border-gray-100 bg-white p-2 dark:border-gray-800" />
+          <div className="min-w-0 flex-1 text-center sm:text-left">
+            <h2 id="attendance-qr" className="font-display text-lg font-bold">
+              {t('events.qrTitle')}
+            </h2>
+            <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{t('events.qrHelp')}</p>
+            <p className="mt-3 text-sm">
+              <span className="font-semibold">
+                {user.firstName} {user.lastName}
+              </span>
+              {user.residentId && <span className="ml-2 font-mono text-xs text-gray-500">{user.residentId}</span>}
+            </p>
+            {qr.isPresent ? (
+              <p className="mt-2 flex items-center justify-center gap-1.5 text-sm font-semibold text-emerald-600 sm:justify-start dark:text-emerald-400">
+                <FiCheckCircle /> {t('events.qrPresent', { time: format(new Date(qr.checkedInAt), 'MMM d, yyyy h:mm a') })}
+              </p>
+            ) : (
+              <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">{t('events.qrPending')}</p>
+            )}
+            <a href={qr.qrDataUrl} download={qrFileName} className="btn-primary mt-4 inline-flex">
+              <FiDownload /> {t('events.qrDownload')}
+            </a>
+          </div>
+        </section>
+      )}
     </div>
   );
 };

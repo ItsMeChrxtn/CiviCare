@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const catchAsync = require('../utils/catchAsync');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
@@ -5,11 +6,31 @@ const ApiFeatures = require('../utils/ApiFeatures');
 const Event = require('../models/Event');
 const EventRegistration = require('../models/EventRegistration');
 const User = require('../models/User');
-const { uploadBuffer, uploadPdfBuffer } = require('../services/cloudinary.service');
-const { generateCertificatePdf } = require('../services/pdf.service');
+const { uploadBuffer } = require('../services/cloudinary.service');
+const { generateQrDataUrl } = require('../services/qrcode.service');
 const { notifyRole, notifyUser } = require('../services/notification.service');
 const { archiveDocument, restoreDocument } = require('../services/archive.service');
 const { NOTIFICATION_TYPE, ROLES, EVENT_STATUS } = require('../config/constants');
+
+// Panel revision: joining an event gives the resident an attendance QR code that officials scan at the
+// event. The QR carries the event id and a random per-registration code, e.g. "CIVICARE-EVENT:<event>:<code>".
+const QR_PREFIX = 'CIVICARE-EVENT';
+const newAttendanceCode = () => crypto.randomBytes(12).toString('hex');
+const attendanceQrPayload = (eventId, code) => `${QR_PREFIX}:${eventId}:${code}`;
+
+/** The resident's attendance QR for a registration (older registrations get their code on first view). */
+const attendanceQrFor = async (registration) => {
+  if (!registration.attendanceCode) {
+    registration.attendanceCode = newAttendanceCode();
+    await registration.save();
+  }
+  return {
+    qrDataUrl: await generateQrDataUrl(attendanceQrPayload(registration.event, registration.attendanceCode)),
+    isPresent: registration.attendance?.isPresent || false,
+    checkedInAt: registration.attendance?.checkedInAt,
+    registeredAt: registration.registeredAt,
+  };
+};
 
 // @route POST /api/events
 const createEvent = catchAsync(async (req, res) => {
@@ -67,11 +88,14 @@ const getEvent = catchAsync(async (req, res) => {
   if (!event) throw ApiError.notFound('Event not found');
 
   let isRegistered = false;
+  let attendanceQr = null;
   if (req.user) {
-    isRegistered = Boolean(await EventRegistration.exists({ event: event._id, resident: req.user._id }));
+    const registration = await EventRegistration.findOne({ event: event._id, resident: req.user._id });
+    isRegistered = Boolean(registration);
+    if (registration) attendanceQr = await attendanceQrFor(registration);
   }
 
-  res.status(200).json(new ApiResponse(200, { ...event.toObject(), isRegistered }));
+  res.status(200).json(new ApiResponse(200, { ...event.toObject(), isRegistered, attendanceQr }));
 });
 
 // @route PATCH /api/events/:id
@@ -132,8 +156,9 @@ const joinEvent = catchAsync(async (req, res) => {
   const existing = await EventRegistration.findOne({ event: event._id, resident: req.user._id });
   if (existing) throw ApiError.conflict('You are already registered for this event.');
 
-  const registration = await EventRegistration.create({ event: event._id, resident: req.user._id });
-  res.status(201).json(new ApiResponse(201, registration, 'Successfully joined the event'));
+  const registration = await EventRegistration.create({ event: event._id, resident: req.user._id, attendanceCode: newAttendanceCode() });
+  const attendanceQr = await attendanceQrFor(registration);
+  res.status(201).json(new ApiResponse(201, { ...registration.toObject(), attendanceQr }, 'Successfully joined the event. Your attendance QR code is ready.'));
 });
 
 // @route DELETE /api/events/:id/join (resident cancels registration)
@@ -152,20 +177,29 @@ const getParticipants = catchAsync(async (req, res) => {
   res.status(200).json(new ApiResponse(200, participants));
 });
 
-// @route POST /api/events/:id/checkin (official scans resident QR code)
+// @route POST /api/events/:id/checkin (official scans the resident's attendance QR code)
+// The attendance QR is the main way in; Resident ID and the participant list's "Mark present" are fallbacks.
 const checkInAttendance = catchAsync(async (req, res) => {
-  // Residents no longer carry a personal QR on their profile, so officials check people in
-  // by Resident ID (or straight from the participant list). qrCode is still accepted for old clients.
   const { qrCode, residentId, userId } = req.body;
+  let registration = null;
   let resident = null;
-  if (userId) resident = await User.findById(userId);
-  else if (residentId) resident = await User.findOne({ residentId: String(residentId).trim().toUpperCase() });
-  else if (qrCode) resident = await User.findOne({ qrCode });
-  if (!resident) throw ApiError.notFound('Resident not found. Check the Resident ID.');
-
-  const registration = await EventRegistration.findOne({ event: req.params.id, resident: resident._id });
-  if (!registration) throw ApiError.notFound('This resident is not registered for this event.');
-  if (registration.attendance.isPresent) throw ApiError.conflict('Attendance already recorded for this resident.');
+  const scanned = String(qrCode || '').trim();
+  if (scanned.startsWith(`${QR_PREFIX}:`)) {
+    const [, eventId, code] = scanned.split(':');
+    if (eventId !== String(req.params.id)) throw ApiError.badRequest('This QR code is for a different event.');
+    registration = await EventRegistration.findOne({ event: req.params.id, attendanceCode: code });
+    if (!registration) throw ApiError.notFound('This QR code is not valid for this event. The registration may have been cancelled.');
+    resident = await User.findById(registration.resident);
+    if (!resident) throw ApiError.notFound('Resident not found.');
+  } else {
+    if (userId) resident = await User.findById(userId);
+    else if (residentId) resident = await User.findOne({ residentId: String(residentId).trim().toUpperCase() });
+    else if (scanned) throw ApiError.badRequest('This is not a CiviCare event attendance QR code.');
+    if (!resident) throw ApiError.notFound('Resident not found. Check the Resident ID.');
+    registration = await EventRegistration.findOne({ event: req.params.id, resident: resident._id });
+    if (!registration) throw ApiError.notFound('This resident is not registered for this event.');
+  }
+  if (registration.attendance.isPresent) throw ApiError.conflict(`Attendance already recorded for ${resident.fullName}.`);
 
   registration.attendance = { isPresent: true, checkedInAt: new Date(), checkedInBy: req.user._id };
   await registration.save();
@@ -181,31 +215,6 @@ const checkInAttendance = catchAsync(async (req, res) => {
   res.status(200).json(new ApiResponse(200, registration, `Attendance recorded for ${resident.fullName}`));
 });
 
-// @route POST /api/events/:id/certificate (resident downloads their certificate after attending)
-const issueCertificate = catchAsync(async (req, res) => {
-  const event = await Event.findById(req.params.id);
-  if (!event) throw ApiError.notFound('Event not found');
-
-  const registration = await EventRegistration.findOne({ event: event._id, resident: req.user._id });
-  if (!registration || !registration.attendance.isPresent) {
-    throw ApiError.forbidden('Certificate is only available to residents who attended the event.');
-  }
-
-  const pdfBuffer = await generateCertificatePdf({
-    residentName: req.user.fullName,
-    eventTitle: event.title,
-    eventDate: event.startDate.toDateString(),
-    barangayName: req.user.address?.barangay,
-  });
-
-  const uploaded = await uploadPdfBuffer(pdfBuffer, 'certificates', `cert-${registration._id}`);
-  registration.certificateIssued = true;
-  registration.certificateUrl = uploaded.url;
-  await registration.save();
-
-  res.status(200).json(new ApiResponse(200, { url: uploaded.url }, 'Certificate generated successfully'));
-});
-
 module.exports = {
   createEvent,
   getAllEvents,
@@ -218,5 +227,4 @@ module.exports = {
   leaveEvent,
   getParticipants,
   checkInAttendance,
-  issueCertificate,
 };

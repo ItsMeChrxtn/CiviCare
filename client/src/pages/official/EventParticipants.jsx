@@ -1,16 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { FiArrowLeft, FiCheckCircle, FiUsers, FiUserCheck } from 'react-icons/fi';
+import { FiArrowLeft, FiCheckCircle, FiUsers, FiUserCheck, FiCamera } from 'react-icons/fi';
 import api from '../../utils/api';
 import DataTable from '../../components/common/DataTable';
-import Badge from '../../components/common/Badge';
+import Modal from '../../components/common/Modal';
+import QRScanner from '../../components/qr/QRScanner';
 
 const EventParticipants = () => {
   const { id } = useParams();
   const [participants, setParticipants] = useState(null);
   const [residentId, setResidentId] = useState('');
   const [busy, setBusy] = useState(false);
+  // Panel revision: officials scan each resident's attendance QR (Resident ID stays as a fallback).
+  const [scanning, setScanning] = useState(false);
+  const [lastScan, setLastScan] = useState(null);
+  const recentScans = useRef(new Map());
 
   const load = useCallback(() => {
     api.get(`/events/${id}/participants`).then(({ data }) => setParticipants(data.data));
@@ -34,6 +39,28 @@ const EventParticipants = () => {
     }
   };
 
+  const onScan = async (text) => {
+    // The camera reads the same code many times a second; handle each code once every few seconds.
+    const now = Date.now();
+    if (now - (recentScans.current.get(text) || 0) < 4000) return;
+    recentScans.current.set(text, now);
+    try {
+      const { data } = await api.post(`/events/${id}/checkin`, { qrCode: text });
+      setLastScan({ ok: true, message: data.message });
+      toast.success(data.message);
+      load();
+    } catch (err) {
+      const message = err.response?.data?.message || 'Check-in failed';
+      setLastScan({ ok: false, message });
+      toast.error(message);
+    }
+  };
+
+  const openScanner = () => {
+    setLastScan(null);
+    setScanning(true);
+  };
+
   const present = participants?.filter((p) => p.attendance.isPresent).length ?? 0;
 
   return (
@@ -51,7 +78,11 @@ const EventParticipants = () => {
             {participants ? `${present} of ${participants.length} registered residents checked in.` : 'Registered residents and their attendance.'}
           </p>
         </div>
-        <form
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={openScanner} className="btn-primary shrink-0">
+            <FiCamera /> Scan Attendance QR
+          </button>
+          <form
           onSubmit={(e) => {
             e.preventDefault();
             if (residentId.trim()) checkIn({ residentId });
@@ -65,10 +96,11 @@ const EventParticipants = () => {
             className="input-field w-64"
             aria-label="Resident ID"
           />
-          <button type="submit" disabled={busy || !residentId.trim()} className="btn-primary shrink-0">
+          <button type="submit" disabled={busy || !residentId.trim()} className="btn-secondary shrink-0">
             <FiUserCheck /> Check in
           </button>
-        </form>
+          </form>
+        </div>
       </div>
 
       <div className="card animate-fadeIn p-5">
@@ -95,13 +127,26 @@ const EventParticipants = () => {
                   </button>
                 ),
             },
-            {
-              header: 'Certificate',
-              accessor: (p) => (p.certificateIssued ? <Badge status="approved">Issued</Badge> : <span className="text-gray-400 dark:text-gray-600">-</span>),
-            },
           ]}
         />
       </div>
+
+      <Modal isOpen={scanning} onClose={() => setScanning(false)} title="Scan Attendance QR">
+        <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">Point the camera at the resident's attendance QR code. Keep scanning; each code is recorded once.</p>
+        {scanning && (
+          <QRScanner onScan={onScan} onError={() => setLastScan({ ok: false, message: 'Camera not available. Allow camera access, or check in by Resident ID.' })} />
+        )}
+        {lastScan && (
+          <p
+            role="status"
+            className={`mt-3 rounded-lg px-3 py-2 text-sm font-medium ${
+              lastScan.ok ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' : 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300'
+            }`}
+          >
+            {lastScan.message}
+          </p>
+        )}
+      </Modal>
     </div>
   );
 };

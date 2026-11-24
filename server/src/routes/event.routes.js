@@ -14,7 +14,6 @@ router.use(protect);
 
 router.post('/:id/join', restrictTo(ROLES.RESIDENT), eventController.joinEvent);
 router.delete('/:id/join', restrictTo(ROLES.RESIDENT), eventController.leaveEvent);
-router.post('/:id/certificate', restrictTo(ROLES.RESIDENT), eventController.issueCertificate);
 
 router.get('/:id/participants', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), eventController.getParticipants);
 router.post('/:id/checkin', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), eventController.checkInAttendance);

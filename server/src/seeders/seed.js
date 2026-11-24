@@ -232,7 +232,7 @@ const seedAnnouncementsAndEvents = async (officialId) => {
     { title: 'Community Disaster Preparedness Drill' },
     {
       title: 'Community Disaster Preparedness Drill',
-      description: 'A barangay-wide earthquake and fire drill in partnership with the Noveleta MDRRMO. Free attendance certificates for all participants.',
+      description: 'A barangay-wide earthquake and fire drill in partnership with the Noveleta MDRRMO. Registered residents check in with their attendance QR code.',
       category: 'disaster_drill',
       location: 'Barangay Magdiwang Covered Court',
       startDate,

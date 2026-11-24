@@ -7,14 +7,14 @@ const eventRegistrationSchema = new mongoose.Schema(
 
     registeredAt: { type: Date, default: Date.now },
 
+    // Panel revision: joining gives the resident an attendance QR code; this random code is what it carries.
+    attendanceCode: { type: String, unique: true, sparse: true },
+
     attendance: {
       isPresent: { type: Boolean, default: false },
       checkedInAt: { type: Date },
       checkedInBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // official who scanned QR
     },
-
-    certificateIssued: { type: Boolean, default: false },
-    certificateUrl: { type: String, default: '' },
   },
   { timestamps: true }
 );
