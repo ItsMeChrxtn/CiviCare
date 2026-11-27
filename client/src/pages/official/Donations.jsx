@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { FiFilter, FiEye, FiSearch, FiDownload } from 'react-icons/fi';
 import usePaginatedFetch from '../../hooks/usePaginatedFetch';
+import useSetting, { invalidateSetting } from '../../hooks/useSetting';
 import api from '../../utils/api';
 import { downloadFile } from '../../utils/download';
 import DataTable from '../../components/common/DataTable';
@@ -11,6 +12,11 @@ import Modal from '../../components/common/Modal';
 import { DONATION_CONDITION_LABELS, DONATION_DELIVERY_LABELS, DONATION_STATUS, DONATION_TYPES, DONATION_TYPE_LABELS, donationDetails, donationHandover } from '../../utils/constants';
 
 const STATUS_FLOW = [DONATION_STATUS.PLEDGED, DONATION_STATUS.RECEIVED, DONATION_STATUS.DISTRIBUTED];
+// Panel revision: a donation only moves forward and can't go back once received or distributed.
+const NEXT_STATUS = { [DONATION_STATUS.PLEDGED]: DONATION_STATUS.RECEIVED, [DONATION_STATUS.RECEIVED]: DONATION_STATUS.DISTRIBUTED };
+
+/** First number in the pledged quantity ("20 packs" -> 20), as a starting count for the drive. */
+const guessCount = (d) => (d.type === 'cash' ? Math.floor(Number(d.amount) || 0) : Number(String(d.quantity || '').match(/\d+/)?.[0] || 0));
 
 const donorName = (d) => (d.donor ? `${d.donor.firstName} ${d.donor.lastName}` : 'Unknown donor');
 
@@ -19,16 +25,38 @@ const Donations = () => {
   const { rows, meta, params, setPage, updateFilters, isLoading, refetch } = usePaginatedFetch('/donations', { sort: '-createdAt' });
   const [viewing, setViewing] = useState(null);
   const [note, setNote] = useState('');
+  const [driveCount, setDriveCount] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [drive, setDrive] = useSetting('donationDrive');
+  const nextStatus = viewing && NEXT_STATUS[viewing.status];
+  // Received donations of the drive's priority category add to its Collected total.
+  const countsForDrive = Boolean(drive?.active && viewing && nextStatus === DONATION_STATUS.RECEIVED && drive.priorityType === viewing.type);
+
+  const open = (row) => {
+    setViewing(row);
+    setNote('');
+    setDriveCount(String(guessCount(row) || ''));
+  };
 
   const updateStatus = async (status) => {
+    if (countsForDrive && !(Number(driveCount) >= 0 && driveCount !== '')) return toast.error(`Enter how many ${drive.unit || 'units'} this donation adds to the drive.`);
+    setSaving(true);
     try {
-      const { data } = await api.patch(`/donations/${viewing._id}/status`, { status, acknowledgementNote: note });
-      toast.success(`Marked as ${status}`);
+      const { data } = await api.patch(`/donations/${viewing._id}/status`, { status, acknowledgementNote: note, driveCount: countsForDrive ? Number(driveCount) : undefined });
+      // Only the Received step adds to the drive; Distributed doesn't count it again.
+      const added = status === DONATION_STATUS.RECEIVED ? data.data.driveCount : 0;
+      toast.success(added ? `Marked as ${status}. +${added} ${drive.unit} added to ${drive.name}.` : `Marked as ${status}`);
       setViewing({ ...viewing, ...data.data, donor: viewing.donor });
       setNote('');
+      if (added) {
+        invalidateSetting('donationDrive');
+        setDrive((d) => ({ ...d, collected: (Number(d.collected) || 0) + added }));
+      }
       refetch();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to update');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -101,7 +129,7 @@ const Donations = () => {
             {
               header: 'Actions',
               accessor: (r) => (
-                <button onClick={() => setViewing(r)} className="flex items-center gap-1 text-sm font-medium text-primary-600 transition hover:underline dark:text-primary-400">
+                <button onClick={() => open(r)} className="flex items-center gap-1 text-sm font-medium text-primary-600 transition hover:underline dark:text-primary-400">
                   <FiEye className="h-3.5 w-3.5" /> View
                 </button>
               ),
@@ -191,8 +219,18 @@ const Donations = () => {
               </p>
             )}
 
+            {viewing.driveCount > 0 && (
+              <p className="rounded-xl bg-primary-50 p-3 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
+                Added <b>{viewing.driveCount}</b> {drive?.unit || 'units'} to {viewing.driveName || 'the donation drive'}.
+              </p>
+            )}
+
             {viewing.status === DONATION_STATUS.CANCELLED ? (
               <p className="border-t border-gray-100 pt-4 text-gray-500 dark:border-gray-800">The resident cancelled this pledge.</p>
+            ) : !nextStatus ? (
+              <p className="border-t border-gray-100 pt-4 text-gray-500 dark:border-gray-800">
+                This donation has been {viewing.status}. Its status can no longer be changed.
+              </p>
             ) : (
               <div className="space-y-2 border-t border-gray-100 pt-4 dark:border-gray-800">
                 <textarea
@@ -202,13 +240,18 @@ const Donations = () => {
                   className="input-field"
                   rows={2}
                 />
-                <div className="flex flex-wrap gap-2">
-                  {STATUS_FLOW.filter((s) => s !== viewing.status).map((s) => (
-                    <button key={s} onClick={() => updateStatus(s)} className="btn-secondary text-sm capitalize">
-                      Mark as {s}
-                    </button>
-                  ))}
-                </div>
+                {countsForDrive && (
+                  <div className="rounded-xl border border-primary-200 bg-primary-50/60 p-3 dark:border-primary-500/20 dark:bg-primary-500/10">
+                    <label htmlFor="drive-count" className="mb-1 block text-xs font-semibold text-primary-700 dark:text-primary-300">
+                      {drive.unit || 'Units'} to add to “{drive.name}” ({Number(drive.collected) || 0} of {drive.goalTarget} collected)
+                    </label>
+                    <input id="drive-count" type="number" min="0" step="1" value={driveCount} onChange={(e) => setDriveCount(e.target.value)} className="input-field" />
+                  </div>
+                )}
+                <p className="text-xs text-gray-400">Status changes can't be undone.</p>
+                <button onClick={() => updateStatus(nextStatus)} disabled={saving} className="btn-primary text-sm capitalize">
+                  {saving ? 'Saving...' : `Mark as ${nextStatus}`}
+                </button>
               </div>
             )}
           </div>

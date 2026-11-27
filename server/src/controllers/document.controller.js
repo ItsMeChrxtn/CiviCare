@@ -15,7 +15,8 @@ const { notifyRole, notifyUser } = require('../services/notification.service');
 const { deliverSms } = require('../services/sms.service');
 const { writeLog } = require('../services/log.service');
 const { archiveDocument: archiveRecord, restoreDocument: restoreRecord } = require('../services/archive.service');
-const { NOTIFICATION_TYPE, ROLES, DOCUMENT_STATUS, DOCUMENT_TYPE, REQUESTABLE_DOCUMENT_TYPES } = require('../config/constants');
+const { NOTIFICATION_TYPE, ROLES, DOCUMENT_STATUS, DOCUMENT_TYPE } = require('../config/constants');
+const { getRequestableTypes, getCustomDocumentTypes, customCertificateText } = require('../services/documentTypes.service');
 
 const CLIENT_URL = () => process.env.CLIENT_URL;
 const HASH_SECRET = () => process.env.DOCUMENT_HASH_SECRET || process.env.JWT_ACCESS_SECRET;
@@ -79,8 +80,9 @@ const createDocumentRequest = catchAsync(async (req, res) => {
   const { purpose, priority } = req.body;
   const types = [...new Set(parseTypes(req.body))];
   if (!types.length) throw ApiError.badRequest('Please choose at least one document to request.');
-  if (types.some((type) => !REQUESTABLE_DOCUMENT_TYPES.includes(type))) {
-    throw ApiError.badRequest('Only Barangay Certificate and Certificate of Indigency can be requested.');
+  const requestable = await getRequestableTypes();
+  if (types.some((type) => !requestable.includes(type))) {
+    throw ApiError.badRequest('Please choose from the documents currently offered by the barangay.');
   }
   if (!purpose?.trim()) throw ApiError.badRequest('Purpose of request is required.');
 
@@ -307,8 +309,12 @@ const reviewDocument = catchAsync(async (req, res) => {
     });
   } else {
     const general = await Setting.findOne({ key: 'general' }).lean();
+    // A document type the barangay added in Settings uses its own title and wording.
+    const custom = (await getCustomDocumentTypes()).find((d) => d.value === document.type);
     pdfBuffer = await generateDocumentPdf({
       type: document.type,
+      title: custom?.label.toUpperCase(),
+      bodyText: custom && customCertificateText(custom, { name: residentName, purpose: document.purpose }),
       referenceCode: document.referenceCode,
       residentName,
       purpose: document.purpose,

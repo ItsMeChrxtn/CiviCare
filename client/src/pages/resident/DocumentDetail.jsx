@@ -6,9 +6,11 @@ import api from '../../utils/api';
 import PageLoader from '../../components/common/PageLoader';
 import Badge from '../../components/common/Badge';
 import { documentLabel } from '../../utils/constants';
+import useServiceDocuments from '../../hooks/useServiceDocuments';
 import { usePreferences } from '../../contexts/PreferencesContext';
 
 const DocumentDetail = () => {
+  useServiceDocuments(); // loads the names of document types the barangay added
   const { id } = useParams();
   const [doc, setDoc] = useState(null);
   const { t } = usePreferences();

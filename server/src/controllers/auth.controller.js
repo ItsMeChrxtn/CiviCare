@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const catchAsync = require('../utils/catchAsync');
+const { withPermissions } = require('../services/permission.service');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const User = require('../models/User');
@@ -215,7 +216,7 @@ const login = catchAsync(async (req, res) => {
   const accessToken = issueAuthTokens(res, user);
   await writeLog({ req, action: 'LOGIN', module: 'auth', description: `${user.email} logged in` });
 
-  res.status(200).json(new ApiResponse(200, { user, accessToken }, 'Login successful'));
+  res.status(200).json(new ApiResponse(200, { user: await withPermissions(user), accessToken }, 'Login successful'));
 });
 
 // @route POST /api/auth/refresh-token
@@ -235,7 +236,7 @@ const refreshToken = catchAsync(async (req, res) => {
   assertApproved(user);
 
   const accessToken = generateAccessToken(user);
-  res.status(200).json(new ApiResponse(200, { accessToken, user }, 'Token refreshed'));
+  res.status(200).json(new ApiResponse(200, { accessToken, user: await withPermissions(user) }, 'Token refreshed'));
 });
 
 // @route POST /api/auth/logout
@@ -305,7 +306,7 @@ const changePassword = catchAsync(async (req, res) => {
 
 // @route GET /api/auth/me (authenticated)
 const getMe = catchAsync(async (req, res) => {
-  res.status(200).json(new ApiResponse(200, req.user));
+  res.status(200).json(new ApiResponse(200, await withPermissions(req.user)));
 });
 
 module.exports = {

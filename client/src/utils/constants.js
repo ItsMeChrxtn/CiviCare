@@ -72,7 +72,14 @@ export const DOCUMENT_TYPES = [
   { value: 'cedula', label: 'Cedula (Community Tax Certificate)' },
 ];
 
-export const documentLabel = (type) => DOCUMENT_TYPES.find((d) => d.value === type)?.label || type?.replace(/_/g, ' ');
+// Names of document types the barangay added in Settings, filled in once that setting has loaded.
+const customDocumentLabels = new Map();
+export const registerDocumentLabels = (list) => list.forEach((d) => customDocumentLabels.set(d.value, d.label));
+
+export const documentLabel = (type) =>
+  DOCUMENT_TYPES.find((d) => d.value === type)?.label ||
+  customDocumentLabels.get(type) ||
+  type?.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
 export const DOCUMENT_STATUS = {
   PENDING: 'pending',

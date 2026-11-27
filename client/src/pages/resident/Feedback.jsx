@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
-import { FiPlus, FiStar } from 'react-icons/fi';
+import { FiPlus, FiStar, FiUser, FiUsers } from 'react-icons/fi';
 import usePaginatedFetch from '../../hooks/usePaginatedFetch';
 import api from '../../utils/api';
 import Modal from '../../components/common/Modal';
@@ -12,10 +12,39 @@ import { CardSkeleton } from '../../components/common/Skeleton';
 import { usePreferences } from '../../contexts/PreferencesContext';
 
 const CATEGORIES = ['service', 'official', 'facility', 'system', 'suggestion', 'complaint'];
+const TABS = [
+  { key: 'community', icon: FiUsers, label: 'feedback.tabCommunity' },
+  { key: 'mine', icon: FiUser, label: 'feedback.tabMine' },
+];
+
+/** Who wrote it: the resident's name, or "Anonymous" when they chose to hide it (panel revision). */
+const Author = ({ f, t }) => {
+  const name = f.author?.name || t('feedback.anonymousName');
+  return (
+    <div className="mb-3 flex items-center gap-2">
+      {f.author?.avatar?.url ? (
+        <img src={f.author.avatar.url} alt="" className="h-7 w-7 rounded-full object-cover" />
+      ) : (
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-500 dark:bg-gray-800 dark:text-gray-300">
+          {f.author ? name.charAt(0).toUpperCase() : '?'}
+        </span>
+      )}
+      <span className={`text-sm font-semibold ${f.author ? 'text-gray-800 dark:text-gray-100' : 'italic text-gray-500 dark:text-gray-400'}`}>{name}</span>
+      {f.isMine && <span className="badge bg-primary-50 text-[10px] text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">{t('feedback.you')}</span>}
+    </div>
+  );
+};
 
 const Feedback = () => {
   const { t } = usePreferences();
-  const { rows, isLoading, refetch } = usePaginatedFetch('/feedback', { limit: 20 });
+  const [tab, setTab] = useState('community');
+  const mine = usePaginatedFetch('/feedback', { limit: 20 });
+  const community = usePaginatedFetch('/feedback/community', { limit: 20 });
+  const { rows, isLoading } = tab === 'mine' ? mine : community;
+  const refetch = () => {
+    mine.refetch();
+    community.refetch();
+  };
   const [isOpen, setIsOpen] = useState(false);
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm();
 
@@ -42,6 +71,22 @@ const Feedback = () => {
         </button>
       </div>
 
+      <div className="mb-5 flex gap-2 border-b border-gray-100 dark:border-gray-800" role="tablist">
+        {TABS.map(({ key, icon: Icon, label }) => (
+          <button
+            key={key}
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+            className={`flex items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium transition ${
+              tab === key ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+            }`}
+          >
+            <Icon className="h-4 w-4" /> {t(label)}
+          </button>
+        ))}
+      </div>
+
       {isLoading ? (
         <div className="space-y-4">
           <CardSkeleton />
@@ -49,11 +94,15 @@ const Feedback = () => {
           <CardSkeleton />
         </div>
       ) : !rows.length ? (
-        <EmptyState title={t('feedback.noneTitle')} message={t('feedback.noneBody')} />
+        <EmptyState
+          title={t(tab === 'mine' ? 'feedback.noneTitle' : 'feedback.communityNoneTitle')}
+          message={t(tab === 'mine' ? 'feedback.noneBody' : 'feedback.communityNoneBody')}
+        />
       ) : (
         <div className="space-y-4">
           {rows.map((f) => (
             <div key={f._id} className="card card-hover animate-fadeIn p-5">
+              {tab === 'community' && <Author f={f} t={t} />}
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <span className="badge bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300 capitalize">{t(`feedback.cat.${f.category}`, null, f.category)}</span>
@@ -114,6 +163,7 @@ const Feedback = () => {
             <input type="checkbox" {...register('isAnonymous')} className="accent-primary-600" />
             {t('feedback.anonymous')}
           </label>
+          <p className="-mt-2 text-xs text-gray-400">{t('feedback.publicNote')}</p>
           <button type="submit" disabled={isSubmitting} className="btn-primary w-full">
             {isSubmitting ? t('common.loading') : t('feedback.submit')}
           </button>

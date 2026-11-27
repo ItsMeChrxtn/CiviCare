@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { FiCheckCircle, FiClock, FiHome, FiInfo, FiMapPin, FiSend, FiTruck } from 'react-icons/fi';
+import { FiCheckCircle, FiClock, FiHome, FiInfo, FiMapPin, FiSend, FiStar, FiTruck } from 'react-icons/fi';
 import api from '../../utils/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePreferences } from '../../contexts/PreferencesContext';
@@ -53,12 +53,18 @@ const DonationForm = ({ onSuccess }) => {
   const { t } = usePreferences();
   const { user } = useAuth();
   const [general] = useSetting('general');
+  const [drive] = useSetting('donationDrive');
+  // Panel revision: the category the current drive needs most is highlighted and listed first.
+  const priority = drive?.active && DONATION_TYPES.includes(drive.priorityType) ? drive.priorityType : null;
+  const categories = priority ? [priority, ...CATEGORY_ORDER.filter((type) => type !== priority)] : CATEGORY_ORDER;
   const [method, setMethod] = useState('dropoff');
   const [form, setForm] = useState(EMPTY);
+  const [pickedType, setPickedType] = useState(false);
+  const type = pickedType ? form.type : priority || form.type;
   const [contactNumber, setContactNumber] = useState(user?.phone || '');
   const [submitting, setSubmitting] = useState(false);
   const isPickup = method === 'pickup';
-  const isCash = form.type === 'cash';
+  const isCash = type === 'cash';
   const address = registeredAddress(user?.address);
   const officeHours = general?.officeHours || t('donation.defaultHours');
   const change = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
@@ -66,6 +72,7 @@ const DonationForm = ({ onSuccess }) => {
   const reset = () => {
     setMethod('dropoff');
     setForm(EMPTY);
+    setPickedType(false);
     setContactNumber(user?.phone || '');
   };
 
@@ -84,7 +91,7 @@ const DonationForm = ({ onSuccess }) => {
         targetDate: form.targetDate,
         contactNumber,
         pickupAddress: isPickup ? address : undefined,
-        type: form.type,
+        type,
         quantity: isCash ? undefined : form.quantity.trim(),
         amount: isCash ? form.amount : undefined,
         itemCondition: isCash ? undefined : form.itemCondition,
@@ -159,19 +166,48 @@ const DonationForm = ({ onSuccess }) => {
       </Step>
 
       <Step number={3} title={t('donation.step3')}>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div>
-            <label htmlFor="donation-category" className="mb-1 block text-sm font-medium">
-              {t('donation.category')} <span className="text-red-500">*</span>
-            </label>
-            <select id="donation-category" value={form.type} onChange={change('type')} className="input-field">
-              {CATEGORY_ORDER.map((type) => (
-                <option key={type} value={type}>
-                  {t(`donation.cat.${type}`)}
-                </option>
-              ))}
-            </select>
+        <fieldset className="mb-4">
+          <legend className="mb-2 block text-sm font-medium">
+            {t('donation.category')} <span className="text-red-500">*</span>
+          </legend>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label={t('donation.category')}>
+            {categories.map((value) => {
+              const selected = type === value;
+              const isPriority = value === priority;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    setPickedType(true);
+                    setForm((f) => ({ ...f, type: value }));
+                  }}
+                  className={`relative rounded-xl border px-3 py-2.5 text-left text-sm transition ${
+                    selected
+                      ? 'border-primary-600 bg-primary-50/70 font-semibold dark:bg-primary-500/10'
+                      : isPriority
+                        ? 'border-amber-300 bg-amber-50/60 hover:border-amber-400 dark:border-amber-500/40 dark:bg-amber-500/10'
+                        : 'border-gray-200 hover:border-gray-300 dark:border-gray-700 dark:hover:border-gray-600'
+                  }`}
+                >
+                  <span className="block pr-6">{t(`donation.cat.${value}`)}</span>
+                  {isPriority && (
+                    <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
+                      <FiStar className="h-3 w-3 fill-current" /> {t('donation.priorityNeed', { name: drive.name })}
+                    </span>
+                  )}
+                  {selected && <FiCheckCircle className="absolute right-2.5 top-2.5 h-4 w-4 text-primary-600" aria-hidden="true" />}
+                </button>
+              );
+            })}
           </div>
+          {priority && type === priority && drive.unit && (
+            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t('donation.priorityHint', { unit: drive.unit, name: drive.name })}</p>
+          )}
+        </fieldset>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className={isCash ? 'sm:col-span-2' : ''}>
             <label htmlFor="donation-quantity" className="mb-1 block text-sm font-medium">
               {t(isCash ? 'donation.amount' : 'donation.estQty')} <span className="text-red-500">*</span>
@@ -196,7 +232,7 @@ const DonationForm = ({ onSuccess }) => {
               </select>
             </div>
           )}
-          <div className="sm:col-span-3">
+          <div className="sm:col-span-2">
             <label htmlFor="donation-description" className="mb-1 block text-sm font-medium">
               {t('donation.itemList')}
             </label>

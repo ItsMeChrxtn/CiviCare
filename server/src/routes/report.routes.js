@@ -1,14 +1,14 @@
 const express = require('express');
 const reportController = require('../controllers/report.controller');
 const { protect } = require('../middleware/auth');
-const { restrictTo } = require('../middleware/role');
-const { ROLES } = require('../config/constants');
+const { restrictTo, requirePermission } = require('../middleware/role');
+const { ROLES, PERMISSIONS } = require('../config/constants');
 
 const router = express.Router();
 
 router.get('/public-stats', reportController.getPublicStats);
 
-router.use(protect, restrictTo(ROLES.ADMIN, ROLES.OFFICIAL));
+router.use(protect, restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), requirePermission(PERMISSIONS.VIEW_REPORTS));
 
 router.get('/overview', reportController.getOverview);
 router.get('/events', reportController.getEventStats);

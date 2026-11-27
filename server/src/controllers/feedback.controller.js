@@ -42,6 +42,34 @@ const getAllFeedback = catchAsync(async (req, res) => {
   );
 });
 
+// @route GET /api/feedback/community (panel revision: residents see everyone's feedback; anonymous ones without a name)
+const getCommunityFeedback = catchAsync(async (req, res) => {
+  const baseFilter = { isArchived: false };
+  const features = new ApiFeatures(Feedback.find(baseFilter).populate('submittedBy', 'firstName lastName avatar'), { ...req.query, sort: '-createdAt' })
+    .search(['subject', 'message'])
+    .paginate();
+  const [items, total] = await Promise.all([features.query, Feedback.countDocuments({ ...baseFilter, ...features.query.getFilter() })]);
+
+  const rows = items.map((f) => ({
+    _id: f._id,
+    category: f.category,
+    subject: f.subject,
+    message: f.message,
+    rating: f.rating,
+    status: f.status,
+    response: f.response,
+    createdAt: f.createdAt,
+    isAnonymous: f.isAnonymous,
+    isMine: String(f.submittedBy?._id) === String(req.user._id),
+    // The name (and photo) is left out entirely for anonymous feedback, not just hidden on screen.
+    author: f.isAnonymous || !f.submittedBy ? null : { name: `${f.submittedBy.firstName} ${f.submittedBy.lastName}`, avatar: f.submittedBy.avatar },
+  }));
+
+  res.status(200).json(
+    new ApiResponse(200, rows, 'Fetched successfully', { ...features.pagination, total, totalPages: Math.ceil(total / features.pagination.limit) })
+  );
+});
+
 // @route PATCH /api/feedback/:id/respond (official/admin)
 const respondToFeedback = catchAsync(async (req, res) => {
   const { response, status } = req.body;
@@ -91,4 +119,4 @@ const restoreFeedback = catchAsync(async (req, res) => {
   res.status(200).json(new ApiResponse(200, doc, 'Feedback restored'));
 });
 
-module.exports = { createFeedback, getAllFeedback, respondToFeedback, archiveFeedback, restoreFeedback };
+module.exports = { createFeedback, getAllFeedback, getCommunityFeedback, respondToFeedback, archiveFeedback, restoreFeedback };

@@ -37,7 +37,8 @@ const DEFAULTS = {
       { key: 'public_safety', label: 'Public Safety', level: 'Normal', active: true },
     ],
   },
-  // Current Priority Drive card on the resident Donations page; `collected` is updated by the admin.
+  // Current Priority Drive card on the resident Donations page. `collected` goes up automatically when an
+  // official marks a donation of the priority category as received (the admin can still correct it).
   donationDrive: {
     active: true,
     name: 'Typhoon Relief Support',
@@ -47,10 +48,12 @@ const DEFAULTS = {
     goalTarget: 500,
     collected: 0,
     unit: 'Relief Packs',
+    priorityType: 'food', // donation category that counts toward the drive (highlighted on the pledge form)
   },
   sms: { enabled: true, senderName: process.env.SEMAPHORE_SENDER_NAME || 'CiviCare' },
   email: { enabled: true, fromName: 'CiviCare Barangay System' },
   faqs: [],
+  documentTypes: [], // extra documents added by the barangay: [{ value, label, body, active }]
   categories: {
     incidentCategories: ['fire', 'flood', 'earthquake', 'typhoon', 'medical', 'crime', 'accident', 'infrastructure', 'other'],
     // Panel revision: only these two documents are offered, and both are free of charge.
@@ -115,9 +118,11 @@ const getAllSettings = catchAsync(async (_req, res) => {
 // @route PUT /api/settings/:key (admin)
 const updateSetting = catchAsync(async (req, res) => {
   const { key } = req.params;
+  // Document types added by the barangay arrive as { items: [...] } and are checked before saving.
+  const value = key === 'documentTypes' ? require('../services/documentTypes.service').sanitizeDocumentTypes(req.body.items) : req.body;
   const setting = await Setting.findOneAndUpdate(
     { key },
-    { value: req.body, updatedBy: req.user._id },
+    { value, updatedBy: req.user._id },
     { new: true, upsert: true, runValidators: true }
   );
   await require('../services/log.service').writeLog({
@@ -185,6 +190,8 @@ const restoreBackup = catchAsync(async (req, res) => {
 });
 
 module.exports = {
+  DEFAULTS,
+  withDefaults,
   getSetting,
   getAllSettings,
   updateSetting,

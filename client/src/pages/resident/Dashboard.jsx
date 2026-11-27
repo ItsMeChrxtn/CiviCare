@@ -11,6 +11,7 @@ import HotlineIcon from '../../components/common/HotlineIcon';
 import AnnouncementCard from '../../components/announcements/AnnouncementCard';
 import { CardSkeleton } from '../../components/common/Skeleton';
 import { DEFAULT_MAP_CENTER, categoryLabel, documentLabel } from '../../utils/constants';
+import useServiceDocuments from '../../hooks/useServiceDocuments';
 
 // Weather banner turns yellow / orange / red with the flood alert level set by officials (panel revision).
 const BANNER = {
@@ -96,6 +97,7 @@ const StatusCard = ({ icon: Icon, title, to, items, empty, renderItem }) => {
 };
 
 const ResidentDashboard = () => {
+  useServiceDocuments(); // loads the names of document types the barangay added
   const { t } = usePreferences();
   const [general] = useSetting('general');
   const [hotlines, setHotlines] = useState([]);

@@ -10,6 +10,7 @@ import Modal from '../../components/common/Modal';
 import Pagination from '../../components/common/Pagination';
 import { TableSkeleton } from '../../components/common/Skeleton';
 import { documentLabel } from '../../utils/constants';
+import useServiceDocuments from '../../hooks/useServiceDocuments';
 
 // Panel revision: Barangay Certificate approvals carry the cedula and official receipt details printed on the form.
 const CERTIFICATE = 'barangay_certificate';
@@ -33,6 +34,7 @@ const Stat = ({ icon: Icon, value, label, color }) => (
 
 /** Service Requests (docu Figure 18): triage, process, approve with QR, release. */
 const Documents = () => {
+  useServiceDocuments(); // loads the names of document types the barangay added
   const { rows, meta, params, setPage, updateFilters, isLoading, refetch } = usePaginatedFetch('/documents');
   const [stats, setStats] = useState(null);
   const [selected, setSelected] = useState(null);

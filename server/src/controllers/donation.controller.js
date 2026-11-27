@@ -3,6 +3,8 @@ const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const ApiFeatures = require('../utils/ApiFeatures');
 const Donation = require('../models/Donation');
+const Setting = require('../models/Setting');
+const { withDefaults } = require('./settings.controller');
 const { nextReferenceCode } = require('../utils/referenceCode');
 const { notifyRole, notifyUser } = require('../services/notification.service');
 const { archiveDocument, restoreDocument } = require('../services/archive.service');
@@ -10,6 +12,8 @@ const { writeLog } = require('../services/log.service');
 const { NOTIFICATION_TYPE, ROLES, DONATION_STATUS, DONATION_TYPE, DONATION_DELIVERY, DONATION_CONDITION } = require('../config/constants');
 
 const DONOR_FIELDS = 'firstName lastName email phone residentId address avatar';
+
+const NEXT_STATUS = { [DONATION_STATUS.PLEDGED]: DONATION_STATUS.RECEIVED, [DONATION_STATUS.RECEIVED]: DONATION_STATUS.DISTRIBUTED };
 
 const manilaToday = () => new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
@@ -110,14 +114,41 @@ const updateDonationStatus = catchAsync(async (req, res) => {
   const donation = await Donation.findById(req.params.id);
   if (!donation) throw ApiError.notFound('Donation not found');
   if (donation.status === DONATION_STATUS.CANCELLED) throw ApiError.badRequest('This pledge was cancelled by the resident.');
-
-  donation.status = status;
-  if (status === DONATION_STATUS.RECEIVED) {
-    donation.acknowledgedBy = req.user._id;
-    donation.acknowledgedAt = new Date();
-    donation.acknowledgementNote = acknowledgementNote;
+  // Panel revision: the status only moves forward (Pledged -> Received -> Distributed) and can't be undone.
+  if (NEXT_STATUS[donation.status] !== status) {
+    throw ApiError.badRequest(
+      donation.status === DONATION_STATUS.DISTRIBUTED
+        ? 'This donation has already been distributed. Its status can no longer be changed.'
+        : `This donation is already "${donation.status}" and can only be marked as "${NEXT_STATUS[donation.status]}".`
+    );
   }
-  await donation.save({ validateModifiedOnly: true });
+
+  // Count the donation toward the priority drive when it is received and matches the drive's category.
+  let driveCount = 0;
+  let drive = null;
+  if (status === DONATION_STATUS.RECEIVED) {
+    drive = withDefaults('donationDrive', (await Setting.findOne({ key: 'donationDrive' }).lean())?.value);
+    if (drive.active && drive.priorityType === donation.type) {
+      const count = Number(req.body.driveCount);
+      if (!Number.isFinite(count) || count < 0) throw ApiError.badRequest(`Please enter how many ${drive.unit || 'units'} this donation adds to the drive.`);
+      driveCount = Math.floor(count);
+    }
+  }
+
+  const changes = { status };
+  if (status === DONATION_STATUS.RECEIVED) {
+    Object.assign(changes, { acknowledgedBy: req.user._id, acknowledgedAt: new Date(), acknowledgementNote });
+    if (driveCount > 0) Object.assign(changes, { driveCount, driveName: drive.name });
+  }
+  // Only moves if nobody changed it in the meantime, so a double click can't count a donation twice.
+  const updated = await Donation.findOneAndUpdate({ _id: donation._id, status: donation.status }, { $set: changes }, { new: true });
+  if (!updated) throw ApiError.conflict('This donation was just updated by someone else. Please refresh and try again.');
+  Object.assign(donation, updated.toObject());
+
+  if (driveCount > 0) {
+    await Setting.updateOne({ key: 'donationDrive' }, { $setOnInsert: { value: drive } }, { upsert: true });
+    await Setting.updateOne({ key: 'donationDrive' }, { $inc: { 'value.collected': driveCount } });
+  }
 
   await notifyUser({
     recipient: donation.donor,

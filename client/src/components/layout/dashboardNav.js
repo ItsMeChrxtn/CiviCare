@@ -26,6 +26,7 @@ import {
  * Sidebar navigation per portal. `labelKey` is translated at render time.
  * `main` mirrors the docu screens (Figures 6-19); `more` holds the extra modules.
  * Panel revision: the resident Assistant and Contact Us pages were removed (FAQs and contacts live on the landing page).
+ * Panel revision: `permission` hides a page when the super admin removed that permission from the user's role.
  * Panel revision: Notifications and My Profile were removed from More; they stay in the top bar (bell and profile menu).
  */
 export const RESIDENT_NAV = {
@@ -44,19 +45,19 @@ export const RESIDENT_NAV = {
 };
 
 const STAFF_MAIN = [
-  { to: '/official/residents', labelKey: 'nav.residents', icon: FiUser },
-  { to: '/official/incidents', labelKey: 'nav.incidents', icon: FiAlertCircle },
-  { to: '/official/documents', labelKey: 'nav.serviceRequest', icon: FiCheckSquare },
-  { to: '/official/events', labelKey: 'nav.events', icon: FiFileText },
-  { to: '/official/broadcast', labelKey: 'nav.emergencySms', icon: FiMessageSquare },
+  { to: '/official/residents', labelKey: 'nav.residents', icon: FiUser, permission: 'manage_users' },
+  { to: '/official/incidents', labelKey: 'nav.incidents', icon: FiAlertCircle, permission: 'manage_incidents' },
+  { to: '/official/documents', labelKey: 'nav.serviceRequest', icon: FiCheckSquare, permission: 'manage_documents' },
+  { to: '/official/events', labelKey: 'nav.events', icon: FiFileText, permission: 'manage_events' },
+  { to: '/official/broadcast', labelKey: 'nav.emergencySms', icon: FiMessageSquare, permission: 'broadcast_sms' },
 ];
 
 const STAFF_MORE = [
-  { to: '/official/donations', labelKey: 'nav.donations', icon: FiGift },
-  { to: '/official/announcements', labelKey: 'nav.announcements', icon: FiVolume2 },
-  { to: '/official/hazards', labelKey: 'nav.hazardMap', icon: FiMap },
-  { to: '/official/feedback', labelKey: 'nav.feedback', icon: FiMessageSquare },
-  { to: '/official/reports', labelKey: 'nav.reports', icon: FiBarChart2 },
+  { to: '/official/donations', labelKey: 'nav.donations', icon: FiGift, permission: 'manage_donations' },
+  { to: '/official/announcements', labelKey: 'nav.announcements', icon: FiVolume2, permission: 'manage_announcements' },
+  { to: '/official/hazards', labelKey: 'nav.hazardMap', icon: FiMap, permission: 'manage_hazards' },
+  { to: '/official/feedback', labelKey: 'nav.feedback', icon: FiMessageSquare, permission: 'manage_feedback' },
+  { to: '/official/reports', labelKey: 'nav.reports', icon: FiBarChart2, permission: 'view_reports' },
   // Panel revision: only the super admin sees the archive of soft-deleted records.
   { to: '/official/archive', labelKey: 'nav.archive', icon: FiArchive, superAdminOnly: true },
 ];
@@ -65,7 +66,7 @@ export const OFFICIAL_NAV = {
   main: [{ to: '/official', labelKey: 'nav.dashboard', icon: FiHome, end: true }, ...STAFF_MAIN],
   more: [
     ...STAFF_MORE,
-    { to: '/official/users', labelKey: 'nav.manageUsers', icon: FiUsers },
+    { to: '/official/users', labelKey: 'nav.manageUsers', icon: FiUsers, permission: 'manage_users' },
   ],
 };
 
@@ -73,15 +74,15 @@ export const ADMIN_NAV = {
   main: [{ to: '/admin', labelKey: 'nav.dashboard', icon: FiHome, end: true }, ...STAFF_MAIN],
   more: STAFF_MORE,
   system: [
-    { to: '/admin/status', labelKey: 'nav.status', icon: FiBarChart2 },
-    { to: '/admin/users', labelKey: 'nav.users', icon: FiUsers },
-    { to: '/admin/roles', labelKey: 'nav.roles', icon: FiKey },
-    { to: '/admin/faq', labelKey: 'nav.faq', icon: FiHelpCircle },
-    { to: '/admin/hotlines', labelKey: 'nav.hotlines', icon: FiPhoneCall },
-    { to: '/admin/settings', labelKey: 'nav.settings', icon: FiSettings },
-    { to: '/admin/backup', labelKey: 'nav.backup', icon: FiDatabase },
-    { to: '/admin/logs', labelKey: 'nav.logs', icon: FiClipboard },
-    { to: '/admin/analytics', labelKey: 'nav.analytics', icon: FiActivity },
+    { to: '/admin/status', labelKey: 'nav.status', icon: FiBarChart2, permission: 'view_reports' },
+    { to: '/admin/users', labelKey: 'nav.users', icon: FiUsers, permission: 'manage_users' },
+    { to: '/admin/roles', labelKey: 'nav.roles', icon: FiKey, permission: 'manage_roles' },
+    { to: '/admin/faq', labelKey: 'nav.faq', icon: FiHelpCircle, permission: 'manage_chatbot' },
+    { to: '/admin/hotlines', labelKey: 'nav.hotlines', icon: FiPhoneCall, permission: 'manage_hazards' },
+    { to: '/admin/settings', labelKey: 'nav.settings', icon: FiSettings, permission: 'manage_settings' },
+    { to: '/admin/backup', labelKey: 'nav.backup', icon: FiDatabase, permission: 'manage_settings' },
+    { to: '/admin/logs', labelKey: 'nav.logs', icon: FiClipboard, permission: 'view_audit_logs' },
+    { to: '/admin/analytics', labelKey: 'nav.analytics', icon: FiActivity, permission: 'view_reports' },
   ],
 };
 

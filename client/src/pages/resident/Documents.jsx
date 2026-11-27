@@ -12,7 +12,8 @@ import { usePreferences } from '../../contexts/PreferencesContext';
 import Badge from '../../components/common/Badge';
 import DataTable from '../../components/common/DataTable';
 import { FiLock, FiSearch, FiUpload, FiX } from 'react-icons/fi';
-import { SERVICE_DOCUMENTS, CIVIL_STATUS, DOCUMENT_STATUS, REQUEST_PURPOSES, documentLabel } from '../../utils/constants';
+import useServiceDocuments from '../../hooks/useServiceDocuments';
+import { CIVIL_STATUS, DOCUMENT_STATUS, REQUEST_PURPOSES, documentLabel } from '../../utils/constants';
 
 const MAX_ID_SIZE = 5 * 1024 * 1024; // matches the server's upload limit
 const ACCEPTED_PHOTOS = ['image/jpeg', 'image/png', 'image/webp'];
@@ -24,6 +25,7 @@ const fullAddress = (a) => [a?.street, a?.purok, a?.barangay && `Brgy. ${a.baran
 const Documents = () => {
   const { user } = useAuth();
   const { t } = usePreferences();
+  const { offered, all: allDocs } = useServiceDocuments();
   const { rows, meta, params, setPage, updateFilters, isLoading, refetch } = usePaginatedFetch('/documents');
   const [selected, setSelected] = useState([]);
   const [validId, setValidId] = useState(null);
@@ -145,7 +147,7 @@ const Documents = () => {
           <legend className="sr-only">{t('service.available')}</legend>
           <p className="mb-3 font-display font-bold">{t('service.available')}</p>
           <div className="space-y-3">
-            {SERVICE_DOCUMENTS.map((d) => (
+            {offered.map((d) => (
               <label key={d.value} className="flex cursor-pointer items-start gap-3 text-sm font-semibold">
                 <input type="checkbox" checked={selected.includes(d.value)} onChange={() => toggle(d.value)} disabled={locked} className="accent-white" />
                 {d.label}
@@ -282,7 +284,7 @@ const Documents = () => {
             </div>
             <select onChange={(e) => updateFilters({ type: e.target.value || undefined })} className="input-field !py-2 sm:w-52" aria-label={t('doc.document')}>
               <option value="">{t('service.allDocuments')}</option>
-              {SERVICE_DOCUMENTS.map((d) => (
+              {allDocs.map((d) => (
                 <option key={d.value} value={d.value}>
                   {d.label}
                 </option>

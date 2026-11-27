@@ -26,6 +26,10 @@ const donationSchema = new mongoose.Schema(
     status: { type: String, enum: Object.values(DONATION_STATUS), default: DONATION_STATUS.PLEDGED },
     beneficiary: { type: String, trim: true }, // e.g. "Flood victims - Purok 3"
 
+    // Panel revision: how many units (e.g. Relief Packs) this donation added to the priority drive when received.
+    driveCount: { type: Number, min: 0 },
+    driveName: { type: String, trim: true },
+
     acknowledgedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     acknowledgedAt: { type: Date },
     acknowledgementNote: { type: String, trim: true },

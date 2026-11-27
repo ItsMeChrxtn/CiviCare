@@ -1,11 +1,11 @@
 const express = require('express');
 const userController = require('../controllers/user.controller');
 const { protect } = require('../middleware/auth');
-const { restrictTo, requireSuperAdmin } = require('../middleware/role');
+const { restrictTo, requireSuperAdmin, requirePermission } = require('../middleware/role');
 const upload = require('../middleware/upload');
 const { body } = require('express-validator');
 const validate = require('../middleware/validate');
-const { ROLES } = require('../config/constants');
+const { ROLES, PERMISSIONS } = require('../config/constants');
 
 const router = express.Router();
 
@@ -19,9 +19,9 @@ router.patch('/me/valid-id', upload.single('validId'), userController.uploadVali
 // Admin / Official management
 router.get('/stats/overview', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), userController.getUserStats);
 router.get('/', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), userController.getAllUsers);
-router.post('/', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), userController.createUser);
+router.post('/', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), requirePermission(PERMISSIONS.MANAGE_USERS), userController.createUser);
 router.get('/:id', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), userController.getUser);
-router.patch('/:id', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), userController.updateUser);
+router.patch('/:id', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), requirePermission(PERMISSIONS.MANAGE_USERS), userController.updateUser);
 // Panel revision: admins can correct a resident's name and email or set a new password.
 router.patch(
   '/:id/account',
@@ -35,10 +35,10 @@ router.patch(
   validate,
   userController.updateAccount
 );
-router.patch('/:id/verify', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), userController.verifyResident);
-router.patch('/:id/approval', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), userController.reviewRegistration);
-router.patch('/:id/toggle-active', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), userController.toggleActive);
-router.patch('/:id/archive', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), userController.archiveUser);
+router.patch('/:id/verify', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), requirePermission(PERMISSIONS.MANAGE_USERS), userController.verifyResident);
+router.patch('/:id/approval', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), requirePermission(PERMISSIONS.MANAGE_USERS), userController.reviewRegistration);
+router.patch('/:id/toggle-active', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), requirePermission(PERMISSIONS.MANAGE_USERS), userController.toggleActive);
+router.patch('/:id/archive', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), requirePermission(PERMISSIONS.MANAGE_USERS), userController.archiveUser);
 // Panel revision: only the super admin can unarchive residents/users.
 router.patch('/:id/restore', requireSuperAdmin, userController.restoreUser);
 router.delete('/:id', restrictTo(ROLES.ADMIN), userController.deleteUser);

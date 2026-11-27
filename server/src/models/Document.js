@@ -1,12 +1,13 @@
 const mongoose = require('mongoose');
-const { DOCUMENT_TYPE, DOCUMENT_STATUS } = require('../config/constants');
+const { DOCUMENT_STATUS } = require('../config/constants');
 
 const documentSchema = new mongoose.Schema(
   {
     referenceCode: { type: String, required: true, unique: true }, // e.g. DOC-2026-000321
     requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
 
-    type: { type: String, enum: Object.values(DOCUMENT_TYPE), required: true },
+    // Built-in DOCUMENT_TYPE values or a document type the barangay added in Settings (panel revision).
+    type: { type: String, required: true, match: /^[a-z0-9_]+$/ },
     purpose: { type: String, required: true, trim: true },
 
     // Extra fields depending on document type (business name, income bracket, etc.)

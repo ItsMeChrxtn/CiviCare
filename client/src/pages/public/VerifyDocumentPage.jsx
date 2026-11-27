@@ -5,8 +5,10 @@ import { FiCheckCircle, FiXCircle, FiAlertOctagon, FiCamera } from 'react-icons/
 import api from '../../utils/api';
 import PageLoader from '../../components/common/PageLoader';
 import { documentLabel } from '../../utils/constants';
+import useServiceDocuments from '../../hooks/useServiceDocuments';
 
 const VerifyDocumentPage = () => {
+  useServiceDocuments(); // loads the names of document types the barangay added
   const { referenceCode } = useParams();
   const [searchParams] = useSearchParams();
   const hash = searchParams.get('h');

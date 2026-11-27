@@ -36,7 +36,7 @@ const DOCUMENT_BODY = {
  * Renders an official barangay document to a PDF buffer, embedding a QR code
  * that resolves to the public verification URL for that document.
  */
-const generateDocumentPdf = async ({ type, referenceCode, residentName, purpose, issuedDate, verifyUrl, barangayName }) => {
+const generateDocumentPdf = async ({ type, title, bodyText, referenceCode, residentName, purpose, issuedDate, verifyUrl, barangayName }) => {
   const qrDataUrl = await generateQrDataUrl(verifyUrl);
   const qrImage = Buffer.from(qrDataUrl.split(',')[1], 'base64');
 
@@ -51,13 +51,13 @@ const generateDocumentPdf = async ({ type, referenceCode, residentName, purpose,
     doc.text('Province of Cavite - Municipality of Noveleta', { align: 'center' });
     doc.text(`Office of the ${barangayName || 'Barangay'}`, { align: 'center' });
     doc.moveDown(1.5);
-    doc.fontSize(18).font('Helvetica-Bold').text(DOCUMENT_TITLES[type] || 'CERTIFICATE', { align: 'center' });
+    doc.fontSize(18).font('Helvetica-Bold').text(title || DOCUMENT_TITLES[type] || 'CERTIFICATE', { align: 'center' });
     doc.moveDown(2);
 
     doc
       .fontSize(12)
       .font('Helvetica')
-      .text((DOCUMENT_BODY[type] || DOCUMENT_BODY.barangay_clearance)(residentName, purpose), {
+      .text(bodyText || (DOCUMENT_BODY[type] || DOCUMENT_BODY.barangay_clearance)(residentName, purpose), {
         align: 'justify',
         lineGap: 6,
       });

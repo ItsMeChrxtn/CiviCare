@@ -3,10 +3,11 @@ import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import { FiSettings, FiMessageSquare, FiMail, FiTag, FiUsers, FiImage, FiGift } from 'react-icons/fi';
 import api from '../../utils/api';
-import { SERVICE_DOCUMENTS } from '../../utils/constants';
+import { DONATION_TYPES, DONATION_TYPE_LABELS } from '../../utils/constants';
 import PageLoader from '../../components/common/PageLoader';
 import { invalidateSetting } from '../../hooks/useSetting';
 import OfficialsEditor, { uploadImage } from './OfficialsEditor';
+import DocumentTypesEditor from './DocumentTypesEditor';
 
 const TABS = ['general', 'officials', 'donationDrive', 'sms', 'email', 'categories'];
 const TAB_ICONS = { general: FiSettings, officials: FiUsers, donationDrive: FiGift, sms: FiMessageSquare, email: FiMail, categories: FiTag };
@@ -86,6 +87,8 @@ const Settings = () => {
             load();
           }}
         />
+      ) : tab === 'categories' ? (
+        <DocumentTypesEditor initial={settings.documentTypes || []} onSaved={load} />
       ) : (
       <form onSubmit={handleSubmit(onSubmit)} className="card animate-fadeIn max-w-2xl space-y-4 p-6">
         {tab === 'general' && (
@@ -175,6 +178,19 @@ const Settings = () => {
               <label className="mb-1 block text-sm font-medium">Description</label>
               <textarea rows={3} {...register('description')} className="input-field" />
             </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium">Priority Category</label>
+              <select {...register('priorityType')} className="input-field">
+                {DONATION_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {DONATION_TYPE_LABELS[type]}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-gray-400">
+                Highlighted on the resident pledge form. When an official marks a donation of this category as received, its count is added to Collected.
+              </p>
+            </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
                 <label className="mb-1 block text-sm font-medium">Goal Target</label>
@@ -225,20 +241,6 @@ const Settings = () => {
               <input {...register('fromName')} className="input-field" />
             </div>
             <p className="text-xs text-gray-400">SMTP credentials are configured server-side via environment variables for security.</p>
-          </>
-        )}
-
-        {tab === 'categories' && (
-          <>
-            <p className="mb-2 text-sm text-gray-500 dark:text-gray-400">Documents residents can request through Service Request. Both are issued free of charge.</p>
-            <div className="divide-y divide-gray-100 dark:divide-gray-800">
-              {SERVICE_DOCUMENTS.map((d) => (
-                <div key={d.value} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-                  <span className="text-sm">{d.label}</span>
-                  <span className="badge bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">Free</span>
-                </div>
-              ))}
-            </div>
           </>
         )}
 

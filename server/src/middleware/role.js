@@ -1,5 +1,4 @@
 const ApiError = require('../utils/ApiError');
-const Role = require('../models/Role');
 
 /** Restricts a route to the given built-in role(s), e.g. restrictTo('admin', 'official'). */
 const restrictTo =
@@ -20,19 +19,18 @@ const requireSuperAdmin = (req, _res, next) => {
 };
 
 /**
- * Fine-grained permission check for custom roles created via Role/Permission
- * collections. Admins always pass. Falls back gracefully if the user's role
- * has no matching Role document (e.g. built-in resident/official/admin).
+ * Panel revision: checks the permission the super admin gave the user's role in Roles & Permissions.
+ * The super admin always passes; a role without a permission list falls back to the built-in role rules.
  */
 const requirePermission = (permissionKey) => async (req, _res, next) => {
   if (!req.user) return next(ApiError.unauthorized());
-  if (req.user.role === 'admin') return next();
-
-  const role = await Role.findOne({ name: req.user.role }).populate('permissions');
-  const allowed = role?.permissions?.some((p) => p.key === permissionKey);
-
-  if (!allowed) return next(ApiError.forbidden('You do not have permission to perform this action.'));
-  next();
+  try {
+    const { hasPermission } = require('../services/permission.service');
+    if (await hasPermission(req.user, permissionKey)) return next();
+    return next(ApiError.forbidden('Your role does not have permission to do this. Please ask the super admin.'));
+  } catch (err) {
+    return next(err);
+  }
 };
 
 module.exports = { restrictTo, requirePermission, requireSuperAdmin };

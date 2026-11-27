@@ -169,6 +169,7 @@ const runStartupTasks = async () => {
     // Panel revision: events give an attendance QR code instead of a certificate.
     await runOnce('2026-11-event-attendance-qr', () => refreshFaqAnswers(['Events']));
     await ensureSuperAdmin();
+    await require('./permission.service').ensurePermissions();
   } catch (err) {
     console.error('[Bootstrap] Startup task failed:', err.message);
   }

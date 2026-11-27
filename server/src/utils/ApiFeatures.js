@@ -27,7 +27,9 @@ class ApiFeatures {
 
   search(fields = []) {
     if (this.queryString.search && fields.length) {
-      const regex = new RegExp(this.queryString.search, 'i');
+      // Typed text is matched literally (and trimmed), so characters like "(" or "+" can't break the search.
+      const text = String(this.queryString.search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(text, 'i');
       this.query = this.query.find({ $or: fields.map((field) => ({ [field]: regex })) });
     }
     return this;

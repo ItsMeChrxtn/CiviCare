@@ -1,17 +1,19 @@
 import { Link } from 'react-router-dom';
 import { FiAlertTriangle, FiFileText, FiCalendar, FiMap, FiPhoneCall, FiMessageSquare, FiArrowRight } from 'react-icons/fi';
-import { SERVICE_DOCUMENTS } from '../../utils/constants';
+import useServiceDocuments from '../../hooks/useServiceDocuments';
 
 const SERVICES = [
   { icon: FiAlertTriangle, title: 'Incident Reporting', desc: 'Report fires, floods, accidents, and other incidents with geo-tagged location and photo evidence. Track status from Pending to Resolved.' },
-  { icon: FiFileText, title: 'Document Requests', desc: 'Request official barangay documents online and download a QR-verifiable PDF once approved.', list: SERVICE_DOCUMENTS.map((d) => d.label) },
+  { icon: FiFileText, title: 'Document Requests', desc: 'Request official barangay documents online and download a QR-verifiable PDF once approved.', documents: true },
   { icon: FiCalendar, title: 'Community Events', desc: 'Browse and register for barangay events. Joining gives you an attendance QR code that staff scan to record your attendance.' },
   { icon: FiMap, title: 'Evacuation Map', desc: 'View an interactive map of evacuation centers, evacuation routes, safe areas, and emergency facilities.' },
   { icon: FiPhoneCall, title: 'Emergency Hub', desc: 'Access disaster guides (flood, fire, earthquake, typhoon), hotline directories, and evacuation maps in one place.' },
   { icon: FiMessageSquare, title: 'Feedback & FAQ', desc: 'Submit feedback or complaints and find answers to common questions in the FAQ.' },
 ];
 
-const Services = () => (
+const Services = () => {
+  const { offered } = useServiceDocuments();
+  return (
   <div className="mx-auto max-w-6xl animate-fadeIn px-4 py-16 lg:px-8">
     <div className="mx-auto max-w-2xl text-center">
       <span className="section-eyebrow">Our Services</span>
@@ -30,9 +32,9 @@ const Services = () => (
           <div>
             <h3 className="mb-1 font-display text-lg font-bold tracking-tight">{s.title}</h3>
             <p className="text-sm text-gray-500 dark:text-gray-400">{s.desc}</p>
-            {s.list && (
+            {s.documents && (
               <ul className="mt-2 flex flex-wrap gap-2">
-                {s.list.map((item) => (
+                {offered.map(({ label: item }) => (
                   <li key={item} className="badge bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300">
                     {item}
                   </li>
@@ -51,6 +53,7 @@ const Services = () => (
       </Link>
     </div>
   </div>
-);
+  );
+};
 
 export default Services;

@@ -62,7 +62,9 @@ const Sidebar = ({ open, onClose }) => {
   const { user } = useAuth();
   const { t } = usePreferences();
   const fullNav = NAV_BY_ROLE[user?.role] || { main: [] };
-  const visible = (items) => items?.filter((i) => !i.superAdminOnly || user?.isSuperAdmin);
+  // A role without a permission list (older data) sees every page of its portal.
+  const allowed = (i) => !i.permission || !Array.isArray(user?.permissions) || user.permissions.includes(i.permission);
+  const visible = (items) => items?.filter((i) => (!i.superAdminOnly || user?.isSuperAdmin) && allowed(i));
   const nav = { main: visible(fullNav.main), more: visible(fullNav.more), system: visible(fullNav.system) };
   const isResident = user?.role === 'resident';
   const theme = THEME;

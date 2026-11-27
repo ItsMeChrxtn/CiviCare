@@ -130,6 +130,7 @@ const PERMISSIONS = Object.freeze({
   VIEW_REPORTS: 'view_reports',
   VIEW_AUDIT_LOGS: 'view_audit_logs',
   BROADCAST_SMS: 'broadcast_sms',
+  MANAGE_DONATIONS: 'manage_donations',
 });
 
 // Barangay Magdiwang, Noveleta, Cavite: maps and incident pins are limited to this box (panel revision).
