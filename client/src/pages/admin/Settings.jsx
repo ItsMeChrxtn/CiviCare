@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
-import { FiSettings, FiMessageSquare, FiMail, FiTag, FiUsers, FiImage, FiGift } from 'react-icons/fi';
+import { FiSettings, FiMessageSquare, FiMail, FiTag, FiUsers, FiImage, FiGift, FiFileText } from 'react-icons/fi';
 import api from '../../utils/api';
 import { DONATION_TYPES, DONATION_TYPE_LABELS } from '../../utils/constants';
 import PageLoader from '../../components/common/PageLoader';
 import { invalidateSetting } from '../../hooks/useSetting';
 import OfficialsEditor, { uploadImage } from './OfficialsEditor';
 import DocumentTypesEditor from './DocumentTypesEditor';
+import CertificateTemplates from './CertificateTemplates';
 
-const TABS = ['general', 'officials', 'donationDrive', 'sms', 'email', 'categories'];
-const TAB_ICONS = { general: FiSettings, officials: FiUsers, donationDrive: FiGift, sms: FiMessageSquare, email: FiMail, categories: FiTag };
+const TABS = ['general', 'officials', 'donationDrive', 'sms', 'email', 'categories', 'templates'];
+const TAB_ICONS = { general: FiSettings, officials: FiUsers, donationDrive: FiGift, sms: FiMessageSquare, email: FiMail, categories: FiTag, templates: FiFileText };
+const TAB_LABELS = { donationDrive: 'Donation Drive', templates: 'Certificate Templates' };
 
 const Settings = () => {
   const [tab, setTab] = useState('general');
@@ -39,7 +41,7 @@ const Settings = () => {
 
   useEffect(() => {
     if (!settings) return;
-    if (!['categories', 'officials'].includes(tab)) reset(settings[tab] || {});
+    if (!['categories', 'officials', 'templates'].includes(tab)) reset(settings[tab] || {});
   }, [tab, settings, reset]);
 
   const onSubmit = async (values) => {
@@ -73,7 +75,7 @@ const Settings = () => {
                 tab === t ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
               }`}
             >
-              <Icon className="h-4 w-4" /> {t === 'donationDrive' ? 'Donation Drive' : t}
+              <Icon className="h-4 w-4" /> {TAB_LABELS[t] || t}
             </button>
           );
         })}
@@ -87,6 +89,8 @@ const Settings = () => {
             load();
           }}
         />
+      ) : tab === 'templates' ? (
+        <CertificateTemplates />
       ) : tab === 'categories' ? (
         <DocumentTypesEditor initial={settings.documentTypes || []} onSaved={load} />
       ) : (

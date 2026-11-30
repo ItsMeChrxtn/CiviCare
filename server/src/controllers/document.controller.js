@@ -7,8 +7,9 @@ const Document = require('../models/Document');
 const Setting = require('../models/Setting');
 const User = require('../models/User');
 const { nextReferenceCode } = require('../utils/referenceCode');
-const { generateDocumentPdf } = require('../services/pdf.service');
-const { generateBarangayCertificatePdf, CERTIFICATE_PURPOSES } = require('../services/certificate.service');
+const { DOCUMENT_TITLES, DOCUMENT_BODY } = require('../services/pdf.service');
+const { CERTIFICATE_PURPOSES } = require('../services/certificate.service');
+const { renderCertificate } = require('../services/certificateTemplate.service');
 const { generateQrDataUrl } = require('../services/qrcode.service');
 const { uploadBuffer, uploadPdfBuffer } = require('../services/cloudinary.service');
 const { notifyRole, notifyUser } = require('../services/notification.service');
@@ -156,7 +157,8 @@ const getAllDocuments = catchAsync(async (req, res) => {
   if (isResident) baseFilter.requestedBy = req.user._id;
 
   const features = new ApiFeatures(
-    Document.find(baseFilter).select('-scanLogs').populate('requestedBy', 'firstName lastName email phone residentId isRbiVerified'),
+    // Panel revision: residents claim the printed document at the Barangay Hall, so they never get the PDF.
+    Document.find(baseFilter).select(isResident ? '-scanLogs -pdfFile' : '-scanLogs').populate('requestedBy', 'firstName lastName email phone residentId isRbiVerified'),
     req.query
   )
     .search(['referenceCode', 'purpose'])
@@ -185,7 +187,7 @@ const getDocument = catchAsync(async (req, res) => {
     'requestedBy',
     'firstName lastName email phone address residentId isRbiVerified'
   );
-  if (isResident) query = query.select('-scanLogs');
+  if (isResident) query = query.select('-scanLogs -pdfFile');
   const document = await query;
   if (!document) throw ApiError.notFound('Service request not found');
 
@@ -293,7 +295,7 @@ const reviewDocument = catchAsync(async (req, res) => {
     const today = new Date(issuedAt.toLocaleString('en-US', { timeZone: 'Asia/Manila' }));
     const hadBirthday = today.getMonth() > born?.getUTCMonth() || (today.getMonth() === born?.getUTCMonth() && today.getDate() >= born?.getUTCDate());
     const age = validBirth ? today.getFullYear() - born.getUTCFullYear() - (hadBirthday ? 0 : 1) : d.age;
-    pdfBuffer = await generateBarangayCertificatePdf({
+    pdfBuffer = await renderCertificate(document.type, { certificate: {
       controlNo: String(Number(document.referenceCode.split('-').pop()) || '').padStart(4, '0'),
       name: residentName,
       address: d.address,
@@ -306,21 +308,31 @@ const reviewDocument = catchAsync(async (req, res) => {
       issuance: document.issuance,
       verifyUrl,
       referenceCode: document.referenceCode,
-    });
+    } });
   } else {
     const general = await Setting.findOne({ key: 'general' }).lean();
     // A document type the barangay added in Settings uses its own title and wording.
     const custom = (await getCustomDocumentTypes()).find((d) => d.value === document.type);
-    pdfBuffer = await generateDocumentPdf({
-      type: document.type,
-      title: custom?.label.toUpperCase(),
-      bodyText: custom && customCertificateText(custom, { name: residentName, purpose: document.purpose }),
-      referenceCode: document.referenceCode,
-      residentName,
-      purpose: document.purpose,
-      issuedDate: issuedAt.toDateString(),
+    const title = custom?.label.toUpperCase();
+    const bodyText = custom && customCertificateText(custom, { name: residentName, purpose: document.purpose });
+    // Panel revision: printed on the barangay's uploaded letterhead when there is one.
+    pdfBuffer = await renderCertificate(document.type, {
+      title: title || DOCUMENT_TITLES[document.type] || 'CERTIFICATION',
+      bodyText: bodyText || (DOCUMENT_BODY[document.type] || DOCUMENT_BODY.barangay_certificate)(residentName, document.purpose),
+      issuedDate: issuedAt.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' }),
       verifyUrl,
-      barangayName: general?.value?.barangayName || 'Barangay Magdiwang',
+      referenceCode: document.referenceCode,
+      generic: {
+        type: document.type,
+        title,
+        bodyText,
+        referenceCode: document.referenceCode,
+        residentName,
+        purpose: document.purpose,
+        issuedDate: issuedAt.toDateString(),
+        verifyUrl,
+        barangayName: general?.value?.barangayName || 'Barangay Magdiwang',
+      },
     });
   }
 

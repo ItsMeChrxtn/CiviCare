@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { format } from 'date-fns';
-import { FiArrowLeft, FiDownload, FiFileText, FiTag, FiCalendar, FiCheckCircle } from 'react-icons/fi';
+import { FiArrowLeft, FiFileText, FiTag, FiCalendar, FiCheckCircle } from 'react-icons/fi';
 import api from '../../utils/api';
 import PageLoader from '../../components/common/PageLoader';
 import Badge from '../../components/common/Badge';
@@ -84,10 +84,10 @@ const DocumentDetail = () => {
           </div>
         )}
 
-        {['ready_for_pickup', 'claimed'].includes(doc.status) && doc.pdfFile?.url && (
-          <a href={doc.pdfFile.url} target="_blank" rel="noreferrer" className="btn-primary mt-6 inline-flex">
-            <FiDownload /> {t('doc.downloadPdf')}
-          </a>
+        {doc.status === 'ready_for_pickup' && (
+          <p className="mt-6 rounded-xl border border-primary-100 bg-primary-50 p-3 text-sm text-primary-800 dark:border-primary-500/20 dark:bg-primary-500/10 dark:text-primary-200">
+            {t('doc.pickupOnly')}
+          </p>
         )}
       </div>
     </div>

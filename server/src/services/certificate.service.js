@@ -65,8 +65,9 @@ const generateBarangayCertificatePdf = async ({
   issuance = {},
   verifyUrl,
   referenceCode,
+  templateBytes, // the barangay's uploaded form (same layout); the built-in form is used when none
 }) => {
-  const pdf = await PDFDocument.load(fs.readFileSync(TEMPLATE));
+  const pdf = await PDFDocument.load(templateBytes || fs.readFileSync(TEMPLATE));
   const page = pdf.getPage(0);
   const bold = await pdf.embedFont(StandardFonts.TimesRomanBold);
   const regular = await pdf.embedFont(StandardFonts.TimesRoman);
@@ -89,8 +90,9 @@ const generateBarangayCertificatePdf = async ({
   // Dates follow Philippine time, whatever time zone the server runs in.
   const local = new Date(issuedAt.toLocaleString('en-US', { timeZone: 'Asia/Manila' }));
   const year = local.getFullYear();
-  // The form has 2026 printed on it; for later years the printed year is covered and replaced.
-  if (year !== TEMPLATE_YEAR) {
+  // The built-in form has 2026 printed on it; for later years the printed year is covered and replaced.
+  // An uploaded form is used exactly as the barangay printed it.
+  if (!templateBytes && year !== TEMPLATE_YEAR) {
     const cover = (x, y, w, h) => page.drawRectangle({ x, y, width: w, height: h, color: rgb(1, 1, 1) });
     cover(547.2, 631, 22, 11);
     page.drawText(String(year), { x: 547.6, y: 633.2, size: SIZE, font: bold });
@@ -157,4 +159,4 @@ const generateBarangayCertificatePdf = async ({
   return Buffer.from(await pdf.save());
 };
 
-module.exports = { generateBarangayCertificatePdf, CERTIFICATE_PURPOSES };
+module.exports = { generateBarangayCertificatePdf, CERTIFICATE_PURPOSES, TEMPLATE };

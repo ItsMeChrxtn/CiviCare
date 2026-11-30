@@ -16,6 +16,7 @@ router.use('/chatbot', require('./chatbot.routes'));
 router.use('/hotlines', require('./hotline.routes'));
 router.use('/roles', require('./role.routes'));
 router.use('/settings', require('./settings.routes'));
+router.use('/certificate-templates', require('./certificateTemplate.routes'));
 router.use('/logs', require('./log.routes'));
 router.use('/reports', require('./report.routes'));
 router.use('/broadcast', require('./broadcast.routes'));

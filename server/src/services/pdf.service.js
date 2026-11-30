@@ -80,4 +80,4 @@ const generateDocumentPdf = async ({ type, title, bodyText, referenceCode, resid
   });
 };
 
-module.exports = { generateDocumentPdf };
+module.exports = { generateDocumentPdf, DOCUMENT_TITLES, DOCUMENT_BODY };
