@@ -12,14 +12,14 @@ const METHODS = [
   { value: 'dropoff', icon: FiHome, title: 'donation.dropoff', desc: 'donation.dropoffDesc' },
   { value: 'pickup', icon: FiTruck, title: 'donation.pickup', desc: 'donation.pickupDesc' },
 ];
-const EMPTY = { targetDate: '', quantity: '', amount: '', type: 'food', itemCondition: 'new', description: '' };
+const EMPTY = { targetDate: '', quantity: '', type: 'food', itemCondition: 'new', description: '' };
 
 const localToday = () => {
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
 const isWeekend = (value) => [0, 6].includes(new Date(value).getUTCDay());
-const registeredAddress = (a) => [a?.street, a?.purok, a?.barangay, a?.city, a?.province].filter(Boolean).join(', ');
+const registeredAddress = (a) => (a?.street ? [a.street, a.purok, a.barangay, a.city, a.province].filter(Boolean).join(', ') : '');
 
 const Step = ({ number, title, subtitle, badge, children }) => (
   <section className="card p-4 sm:p-5">
@@ -64,7 +64,6 @@ const DonationForm = ({ onSuccess }) => {
   const [contactNumber, setContactNumber] = useState(user?.phone || '');
   const [submitting, setSubmitting] = useState(false);
   const isPickup = method === 'pickup';
-  const isCash = type === 'cash';
   const address = registeredAddress(user?.address);
   const officeHours = general?.officeHours || t('donation.defaultHours');
   const change = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
@@ -82,7 +81,7 @@ const DonationForm = ({ onSuccess }) => {
     if (isWeekend(form.targetDate)) return toast.error(t('donation.weekdayOnly'));
     if (!/^(09|\+639)\d{9}$/.test(contactNumber.replace(/[\s-]/g, ''))) return toast.error(t('donation.needContact'));
     if (isPickup && !address) return toast.error(t('donation.needAddress'));
-    if (isCash ? !(Number(form.amount) > 0) : !form.quantity.trim()) return toast.error(t(isCash ? 'donation.amountRequired' : 'donation.needQty'));
+    if (!form.quantity.trim()) return toast.error(t('donation.needQty'));
 
     setSubmitting(true);
     try {
@@ -92,9 +91,8 @@ const DonationForm = ({ onSuccess }) => {
         contactNumber,
         pickupAddress: isPickup ? address : undefined,
         type,
-        quantity: isCash ? undefined : form.quantity.trim(),
-        amount: isCash ? form.amount : undefined,
-        itemCondition: isCash ? undefined : form.itemCondition,
+        quantity: form.quantity.trim(),
+        itemCondition: form.itemCondition,
         description: form.description.trim() || undefined,
       });
       toast.success(t('donation.thanksRef', { code: data.data.referenceCode }), { duration: 8000 });
@@ -208,30 +206,24 @@ const DonationForm = ({ onSuccess }) => {
           )}
         </fieldset>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className={isCash ? 'sm:col-span-2' : ''}>
+          <div>
             <label htmlFor="donation-quantity" className="mb-1 block text-sm font-medium">
-              {t(isCash ? 'donation.amount' : 'donation.estQty')} <span className="text-red-500">*</span>
+              {t('donation.estQty')} <span className="text-red-500">*</span>
             </label>
-            {isCash ? (
-              <input id="donation-quantity" type="number" min="1" step="0.01" value={form.amount} onChange={change('amount')} className="input-field" />
-            ) : (
-              <input id="donation-quantity" value={form.quantity} onChange={change('quantity')} placeholder={t('donation.estQtyPh')} className="input-field" />
-            )}
+            <input id="donation-quantity" value={form.quantity} onChange={change('quantity')} placeholder={t('donation.estQtyPh')} className="input-field" />
           </div>
-          {!isCash && (
-            <div>
-              <label htmlFor="donation-condition" className="mb-1 block text-sm font-medium">
-                {t('donation.condition')}
-              </label>
-              <select id="donation-condition" value={form.itemCondition} onChange={change('itemCondition')} className="input-field">
-                {DONATION_CONDITIONS.map((c) => (
-                  <option key={c} value={c}>
-                    {t(`donation.condition.${c}`)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          <div>
+            <label htmlFor="donation-condition" className="mb-1 block text-sm font-medium">
+              {t('donation.condition')}
+            </label>
+            <select id="donation-condition" value={form.itemCondition} onChange={change('itemCondition')} className="input-field">
+              {DONATION_CONDITIONS.map((c) => (
+                <option key={c} value={c}>
+                  {t(`donation.condition.${c}`)}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="sm:col-span-2">
             <label htmlFor="donation-description" className="mb-1 block text-sm font-medium">
               {t('donation.itemList')}

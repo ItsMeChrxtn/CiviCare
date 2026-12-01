@@ -8,6 +8,7 @@ const { archiveDocument, restoreDocument } = require('../services/archive.servic
 const { writeLog } = require('../services/log.service');
 const { ROLES } = require('../config/constants');
 const { sendAccountApprovedEmail, sendAccountRejectedEmail } = require('../services/email.service');
+const { normalizePhone, assertUniqueContact } = require('../utils/account');
 
 /**
  * Panel revision: only the super admin can add admins or manage admin accounts. Admins and officials
@@ -49,6 +50,26 @@ const pick = (source, keys) =>
 // @route PATCH /api/users/me
 const updateMe = catchAsync(async (req, res) => {
   const updates = pick(req.body, SELF_UPDATABLE_FIELDS);
+  if (updates.phone !== undefined) {
+    updates.phone = normalizePhone(updates.phone);
+    if (req.user.role === ROLES.RESIDENT && !/^09\d{9}$/.test(updates.phone)) {
+      throw ApiError.badRequest('Please enter a valid mobile number (e.g. 09171234567).');
+    }
+    // One person, one account: the number may not belong to another account.
+    await assertUniqueContact({ phone: updates.phone, excludeId: req.user._id });
+  }
+  if (updates.address !== undefined) {
+    // Merge into the saved address so a partial edit keeps the barangay, city and province.
+    const current = req.user.address?.toObject ? req.user.address.toObject() : req.user.address || {};
+    const incoming = updates.address && typeof updates.address === 'object' ? updates.address : {};
+    updates.address = { ...current, ...incoming };
+  }
+  // Panel revision: a resident's profile must keep a home address.
+  if (req.user.role === ROLES.RESIDENT) {
+    const address = updates.address || req.user.address || {};
+    if (!String(address.street || '').trim()) throw ApiError.badRequest('Please enter your home address (house no., blk/lot, street).');
+    if (!String(address.city || '').trim()) throw ApiError.badRequest('Please enter your city or municipality.');
+  }
   const user = await User.findByIdAndUpdate(req.user._id, updates, {
     new: true,
     runValidators: true,
@@ -121,8 +142,8 @@ const getUser = catchAsync(async (req, res) => {
 const createUser = catchAsync(async (req, res) => {
   const { generateCode } = require('../services/qrcode.service');
   await assertCanManage(req);
-  const existing = await User.findOne({ email: req.body.email });
-  if (existing) throw ApiError.conflict('An account with this email already exists.');
+  if (req.body.phone !== undefined) req.body.phone = normalizePhone(req.body.phone);
+  await assertUniqueContact({ email: req.body.email, phone: req.body.phone });
 
   const user = await User.create({ ...req.body, qrCode: generateCode(), isVerified: true });
 
@@ -141,6 +162,10 @@ const updateUser = catchAsync(async (req, res) => {
   const forbidden = ['password', 'email', 'qrCode', 'residentId'];
   forbidden.forEach((field) => delete req.body[field]);
   await assertCanManage(req, req.params.id);
+  if (req.body.phone !== undefined) {
+    req.body.phone = normalizePhone(req.body.phone);
+    await assertUniqueContact({ phone: req.body.phone, excludeId: req.params.id });
+  }
 
   const user = await User.findByIdAndUpdate(req.params.id, req.body, {
     new: true,

@@ -37,7 +37,7 @@ const CONTENT = {
       ],
       [
         'Data we collect',
-        'Name, email address, mobile number, purok and address; details you provide in service requests (such as age and civil status); incident reports including GPS location and optional photos; and system logs such as login times and IP address for security auditing.',
+        'Name, email address, mobile number, birth date and home address; a photo of your proof of residency (for residents aged 13–17, a school ID or a parent or guardian ID); details you provide in service requests (such as age and civil status); incident reports including GPS location and optional photos; and system logs such as login times and IP address for security auditing.',
       ],
       [
         'How we use it',

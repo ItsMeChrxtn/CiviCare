@@ -91,7 +91,8 @@ export const DOCUMENT_STATUS = {
 };
 
 // Donation pledges: types offered on the pledge form and their tracking states.
-export const DONATION_TYPES = ['cash', 'goods', 'food', 'medicine', 'clothes'];
+// Panel revision: cash is no longer pledged; 'cash' stays in the labels so older records still read well.
+export const DONATION_TYPES = ['goods', 'food', 'medicine', 'clothes'];
 export const DONATION_STATUS = { PLEDGED: 'pledged', RECEIVED: 'received', DISTRIBUTED: 'distributed', CANCELLED: 'cancelled' };
 export const DONATION_TYPE_LABELS = { cash: 'Cash', goods: 'Goods', food: 'Food', medicine: 'Medicine', clothes: 'Clothes' };
 
@@ -111,7 +112,6 @@ export const donationHandover = (d) =>
     : '—';
 
 export const CIVIL_STATUS = ['single', 'married', 'widowed', 'separated', 'divorced'];
-export const PUROKS = ['Purok 1', 'Purok 2', 'Purok 3', 'Purok 4', 'Purok 5', 'Purok 6'];
 
 
 export const EVENT_STATUS = { UPCOMING: 'upcoming', ONGOING: 'ongoing', COMPLETED: 'completed', CANCELLED: 'cancelled' };

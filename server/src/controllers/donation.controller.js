@@ -33,14 +33,12 @@ const parseHandover = ({ deliveryMethod, targetDate, contactNumber, pickupAddres
 
 // @route POST /api/donations (resident pledges a donation)
 const createDonation = catchAsync(async (req, res) => {
-  const { type, description, quantity, amount, itemCondition } = req.body;
+  const { type, description, quantity, itemCondition } = req.body;
+  // Panel revision: the barangay no longer accepts cash pledges, only goods. Old cash records stay readable.
+  if (type === DONATION_TYPE.CASH) throw ApiError.badRequest('Cash donations are no longer accepted. Please pledge goods instead.');
   if (!Object.values(DONATION_TYPE).includes(type)) throw ApiError.badRequest('Please choose a donation type.');
-  if (type === DONATION_TYPE.CASH ? !(Number(amount) > 0) : !quantity?.trim()) {
-    throw ApiError.badRequest(type === DONATION_TYPE.CASH ? 'Please enter the amount.' : 'Please enter the quantity / description.');
-  }
-
-  const isCash = type === DONATION_TYPE.CASH;
-  if (!isCash && !Object.values(DONATION_CONDITION).includes(itemCondition)) throw ApiError.badRequest('Please choose the item condition.');
+  if (!quantity?.trim()) throw ApiError.badRequest('Please enter the quantity / description.');
+  if (!Object.values(DONATION_CONDITION).includes(itemCondition)) throw ApiError.badRequest('Please choose the item condition.');
   const handover = parseHandover(req.body);
 
   const referenceCode = await nextReferenceCode(Donation, 'DON');
@@ -51,8 +49,7 @@ const createDonation = catchAsync(async (req, res) => {
     type,
     description,
     quantity,
-    amount: isCash ? Number(amount) : 0,
-    itemCondition: isCash ? undefined : itemCondition,
+    itemCondition,
     ...handover,
   });
 

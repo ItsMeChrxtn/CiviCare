@@ -19,32 +19,44 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { usePreferences } from '../../contexts/PreferencesContext';
 import AuthShell from '../../components/layout/AuthShell';
-import useSetting from '../../hooks/useSetting';
-import { CIVIL_STATUS, DEFAULT_MAP_CENTER, PUROKS } from '../../utils/constants';
+import { CIVIL_STATUS, isInsideMagdiwang } from '../../utils/constants';
 
 const STEPS = ['reg.stepPersonal', 'reg.stepAddress', 'reg.stepAccount'];
 const STEP_FIELDS = [
   ['firstName', 'lastName', 'middleName', 'gender', 'civilStatus', 'birthdate'],
-  ['street', 'purok', 'phone', 'residencySince', 'proofType'],
+  ['street', 'phone', 'residencySince', 'proofType'],
   ['email', 'password', 'confirmPassword', 'agree'],
 ];
-// Radius around the barangay map center that counts as "inside Magdiwang" for the location check.
-const RESIDENCY_RADIUS_KM = 2;
+// A reading less precise than this (metres) cannot tell Magdiwang from Tanza or Kawit: desktops without
+// GPS often report a city-wide guess from the IP address or Wi-Fi, so those count as "not precise".
+const MAX_GEO_ACCURACY_M = 300;
+// Panel revision: residents must be at least 13; those under 18 verify with a school ID or a parent's ID.
+const MIN_AGE = 13;
+const ADULT_AGE = 18;
+const MINOR_PROOF_KINDS = ['school_id', 'parent_id'];
 const GATE_KEY = 'civicare.registerGate';
 const MAX_PROOF_SIZE = 5 * 1024 * 1024; // matches the server's upload limit
 const PROOF_TYPES_ACCEPTED = ['image/jpeg', 'image/png', 'image/webp'];
-const PROOF_KINDS = ['barangay_id', 'valid_id', 'utility_bill', 'residency_cert', 'lease'];
+const PROOF_KINDS = ['barangay_id', 'valid_id', 'utility_bill', 'residency_cert', 'lease', ...MINOR_PROOF_KINDS];
 
 const localToday = () => {
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
 
-const distanceKm = ([lat1, lng1], [lat2, lng2]) => {
-  const rad = (deg) => (deg * Math.PI) / 180;
-  const a = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lng2 - lng1) / 2) ** 2;
-  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+/** Whole years between a YYYY-MM-DD birth date and today. */
+const ageOn = (birth, today) => {
+  if (!birth) return null;
+  const [by, bm, bd] = birth.split('-').map(Number);
+  const [ty, tm, td] = today.split('-').map(Number);
+  return ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
 };
+
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+/** One geolocation attempt as a promise, so a failed precise read can fall back to a quicker one. */
+const readPosition = (options) =>
+  new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, options));
 
 const Field = ({ id, label, error, optional, children }) => (
   <div>
@@ -101,7 +113,7 @@ const Register = () => {
   const [step, setStep] = useState(0);
   const [show, setShow] = useState(false);
   const [sinceBirth, setSinceBirth] = useState(false);
-  const [geo, setGeo] = useState('idle'); // idle | checking | inside | outside | error
+  const [geo, setGeo] = useState('idle'); // idle | checking | inside | outside | imprecise | denied | error
   const [proof, setProof] = useState(null); // proof of residency photo (panel revision)
   const [proofError, setProofError] = useState(false);
   const proofPreview = useMemo(() => (proof ? URL.createObjectURL(proof) : ''), [proof]);
@@ -113,13 +125,15 @@ const Register = () => {
       return true;
     }
   });
-  const [general] = useSetting('general');
   const { register: registerUser } = useAuth();
   const { t } = usePreferences();
   const navigate = useNavigate();
 
   const today = localToday();
   const birthdate = watch('birthdate');
+  const age = ageOn(birthdate, today);
+  const isMinor = age !== null && age < ADULT_AGE;
+  const proofKinds = isMinor ? MINOR_PROOF_KINDS : PROOF_KINDS;
 
   // Keep "Since Birth" in sync if the birth date is edited after toggling it.
   useEffect(() => {
@@ -141,17 +155,26 @@ const Register = () => {
     clearErrors('residencySince');
   };
 
-  const verifyResidency = () => {
-    if (!navigator.geolocation) return setGeo('error');
+  const verifyResidency = async () => {
+    if (!navigator.geolocation || !window.isSecureContext) return setGeo('error');
     setGeo('checking');
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        const center = general?.mapCenter || DEFAULT_MAP_CENTER;
-        setGeo(distanceKm([coords.latitude, coords.longitude], center) <= RESIDENCY_RADIUS_KM ? 'inside' : 'outside');
-      },
-      () => setGeo('error'),
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
+    let position;
+    try {
+      // Fresh GPS fix first; iOS often needs longer than 10s for it.
+      position = await readPosition({ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    } catch (err) {
+      if (err.code === 1) return setGeo('denied'); // PERMISSION_DENIED
+      try {
+        // Timed out or unavailable (common on iOS indoors): accept a Wi-Fi/cell fix instead.
+        position = await readPosition({ enableHighAccuracy: false, timeout: 20000, maximumAge: 60000 });
+      } catch (retryErr) {
+        return setGeo(retryErr.code === 1 ? 'denied' : 'error');
+      }
+    }
+    const { latitude, longitude, accuracy } = position.coords;
+    // Same Magdiwang box the incident map and the server use, not a wide radius around the center.
+    if (!isInsideMagdiwang([latitude, longitude])) return setGeo('outside');
+    setGeo(accuracy > MAX_GEO_ACCURACY_M ? 'imprecise' : 'inside');
   };
 
   const pickProof = (file) => {
@@ -179,7 +202,11 @@ const Register = () => {
     }
     try {
       const form = new FormData();
-      Object.entries(values).forEach(([key, value]) => value !== undefined && value !== '' && form.append(key, value));
+      const { proofType, ...rest } = values;
+      Object.entries(rest).forEach(([key, value]) => value !== undefined && value !== '' && form.append(key, value));
+      // The key lets the server check the age rule; the label is what officials read.
+      form.append('proofKind', proofType);
+      form.append('proofType', t(`reg.proofKind.${proofType}`));
       form.append('residencySince', sinceBirth ? values.birthdate : residencySince);
       form.append('residentSinceBirth', String(sinceBirth));
       form.append('proofOfResidency', proof);
@@ -193,6 +220,7 @@ const Register = () => {
 
   const required = { required: t('common.required') };
   const notFuture = (v) => !v || v <= today || t('reg.futureDate');
+  const oldEnough = (v) => ageOn(v, today) >= MIN_AGE || t('reg.tooYoung', { age: MIN_AGE });
 
   const barClass = (i) => (i < step ? 'bg-emerald-500' : i === step ? 'bg-[#1e3f99]' : 'bg-gray-200 dark:bg-gray-700');
   const labelClass = (i) =>
@@ -273,7 +301,8 @@ const Register = () => {
               </Field>
             </div>
             <Field id="birthdate" label={t('reg.birthDate')} error={errors.birthdate}>
-              <input id="birthdate" type="date" max={today} autoComplete="bday" {...register('birthdate', { ...required, validate: notFuture })} className="input-field" />
+              <input id="birthdate" type="date" max={today} autoComplete="bday" {...register('birthdate', { ...required, validate: { notFuture, oldEnough } })} className="input-field" />
+              {!errors.birthdate && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('reg.ageHint', { age: MIN_AGE })}</p>}
             </Field>
           </>
         )}
@@ -296,22 +325,15 @@ const Register = () => {
                 </p>
               )}
               {geo === 'outside' && <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-400">{t('reg.outside')}</p>}
-              {geo === 'error' && <p className="mt-1.5 text-xs text-gray-500">{t('reg.geoError')}</p>}
+              {geo === 'imprecise' && <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-400">{t('reg.geoImprecise')}</p>}
+              {geo === 'denied' && (
+                <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-400">{t(isIOS() ? 'reg.geoDeniedIos' : 'reg.geoDenied')}</p>
+              )}
+              {geo === 'error' && <p className="mt-1.5 text-xs text-gray-500">{t(isIOS() ? 'reg.geoErrorIos' : 'reg.geoError')}</p>}
             </div>
 
             <Field id="street" label={t('reg.homeAddress')} error={errors.street}>
               <input id="street" autoComplete="street-address" placeholder={t('reg.homeAddressPh')} {...register('street', required)} className="input-field" />
-            </Field>
-
-            <Field id="purok" label={t('reg.purokZone')} error={errors.purok}>
-              <select id="purok" {...register('purok', required)} className="input-field">
-                <option value="">{t('reg.select')}</option>
-                {PUROKS.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
             </Field>
 
             <Field id="phone" label={t('reg.contact')} error={errors.phone}>
@@ -372,15 +394,22 @@ const Register = () => {
 
             {/* Panel revision: proof of residency (Barangay ID or other valid proof of residence) */}
             <Field id="proofType" label={t('reg.proof')} error={errors.proofType}>
-              <select id="proofType" {...register('proofType', required)} className="input-field">
+              <select
+                id="proofType"
+                {...register('proofType', {
+                  ...required,
+                  validate: (v) => !isMinor || MINOR_PROOF_KINDS.includes(v) || t('reg.minorProof'),
+                })}
+                className="input-field"
+              >
                 <option value="">{t('reg.proofTypePh')}</option>
-                {PROOF_KINDS.map((k) => (
-                  <option key={k} value={t(`reg.proofKind.${k}`)}>
+                {proofKinds.map((k) => (
+                  <option key={k} value={k}>
                     {t(`reg.proofKind.${k}`)}
                   </option>
                 ))}
               </select>
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('reg.proofHint')}</p>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t(isMinor ? 'reg.minorProofHint' : 'reg.proofHint')}</p>
               <div className="mt-2">
                 {proof ? (
                   <div className="relative w-fit">

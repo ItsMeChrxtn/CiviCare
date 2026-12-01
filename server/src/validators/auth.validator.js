@@ -11,7 +11,10 @@ const registerValidator = [
   body('email').isEmail().withMessage('A valid email is required').normalizeEmail(),
   body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
   body('phone')
-    .optional({ checkFalsy: true })
+    .trim()
+    .notEmpty()
+    .withMessage('Mobile number is required')
+    .bail()
     .matches(/^09\d{9}$/)
     .withMessage('Phone must be a valid PH mobile number (e.g. 09171234567)'),
   body('gender').optional({ checkFalsy: true }).isIn(['male', 'female', 'other']).withMessage('Invalid gender'),
@@ -19,7 +22,7 @@ const registerValidator = [
     .optional({ checkFalsy: true })
     .isIn(['single', 'married', 'widowed', 'separated', 'divorced'])
     .withMessage('Invalid civil status'),
-  body('birthdate').optional({ checkFalsy: true }).isISO8601().withMessage('Birth date must be a valid date'),
+  body('birthdate').isISO8601().withMessage('Birth date is required'),
   body('residencySince').optional({ checkFalsy: true }).isISO8601().withMessage('Date of residency must be a valid date'),
 ];
 

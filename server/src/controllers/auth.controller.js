@@ -15,6 +15,7 @@ const { generateOtp } = require('../utils/otp');
 const { sendVerificationEmail, sendPasswordResetEmail } = require('../services/email.service');
 const { writeLog } = require('../services/log.service');
 const { splitFullName } = require('../utils/splitFullName');
+const { MIN_AGE, ADULT_AGE, MINOR_PROOF_KINDS, normalizePhone, phoneVariants, ageFrom, assertUniqueContact } = require('../utils/account');
 
 const CLIENT_URL = () => process.env.CLIENT_URL;
 
@@ -23,7 +24,8 @@ const PENDING_TTL_MS = 15 * 60 * 1000; // unverified signup record self-deletes 
 
 // @route POST /api/auth/register
 const register = catchAsync(async (req, res) => {
-  const { middleName, email, password, phone, birthdate, gender, civilStatus, residencySince } = req.body;
+  const { middleName, email, password, birthdate, gender, civilStatus, residencySince } = req.body;
+  const phone = normalizePhone(req.body.phone);
   // Sent as multipart form data (proof of residency upload), so booleans arrive as strings.
   const residentSinceBirth = [true, 'true'].includes(req.body.residentSinceBirth);
   // The registration screen collects a single "Full Name"; older clients still send the split fields.
@@ -33,17 +35,23 @@ const register = catchAsync(async (req, res) => {
   const suffix = req.body.suffix || split.suffix;
   const extraAddress = req.body.address && typeof req.body.address === 'object' ? req.body.address : {};
   const address = { barangay: 'Magdiwang', city: 'Noveleta', province: 'Cavite', ...extraAddress };
-  if (req.body.purok) address.purok = req.body.purok;
   if (req.body.street) address.street = req.body.street;
 
   // Panel revision: proof of residency (Barangay ID or other valid proof) is required.
   if (!req.file) throw ApiError.badRequest('Please upload your proof of residency (Barangay ID or other valid proof of residence).');
 
-  const existing = await User.findOne({ email });
-  if (existing) throw ApiError.conflict('An account with this email already exists.');
+  // Panel revision: residents must be 13 or older; minors verify with a school ID or a parent's ID.
+  const age = ageFrom(birthdate);
+  if (age === null || age < MIN_AGE) throw ApiError.badRequest(`You must be at least ${MIN_AGE} years old to register.`);
+  if (age < ADULT_AGE && !MINOR_PROOF_KINDS.includes(req.body.proofKind)) {
+    throw ApiError.badRequest("Residents under 18 must upload their school ID or their parent's/guardian's ID.");
+  }
 
-  // Replace any earlier unverified attempt for this email with a fresh one.
-  await PendingRegistration.findOneAndDelete({ email });
+  // One person, one account: the email and the mobile number must both be new.
+  await assertUniqueContact({ email, phone });
+
+  // Replace any earlier unverified attempt by this person (same email or same number) with a fresh one.
+  await PendingRegistration.deleteMany({ $or: [{ email }, { phone: { $in: phoneVariants(phone) } }] });
 
   const uploadedProof = await uploadBuffer(req.file.buffer, 'proof-of-residency');
   const proofOfResidency = { ...uploadedProof, docType: req.body.proofType?.trim() || '' };
@@ -101,6 +109,9 @@ const verifyEmail = catchAsync(async (req, res) => {
 
   const isMatch = await pending.compareOtp(code);
   if (!isMatch) throw ApiError.badRequest('Invalid verification code.');
+
+  // Someone may have taken the email or number while this signup waited for its code.
+  await assertUniqueContact({ email: pending.email, phone: pending.phone });
 
   const user = await User.create({
     firstName: pending.firstName,

@@ -9,7 +9,12 @@ import { usePreferences } from '../../contexts/PreferencesContext';
 const Profile = () => {
   const { user, refreshMe } = useAuth();
   const { t } = usePreferences();
-  const { register, handleSubmit, formState: { isSubmitting } } = useForm({
+  const isResident = user?.role === 'resident';
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
     defaultValues: {
       firstName: user?.firstName,
       middleName: user?.middleName,
@@ -17,18 +22,20 @@ const Profile = () => {
       phone: user?.phone,
       occupation: user?.occupation,
       civilStatus: user?.civilStatus,
-      purok: user?.address?.purok,
-      street: user?.address?.street,
-      city: user?.address?.city,
-      province: user?.address?.province,
+      // Purok was dropped from registration; older profiles kept their street there.
+      street: user?.address?.street || user?.address?.purok || '',
+      city: user?.address?.city || (isResident ? 'Noveleta' : ''),
     },
   });
   const [avatarUploading, setAvatarUploading] = useState(false);
+  // Panel revision: residents must keep a home address (and a valid mobile number) on their profile.
+  const required = isResident ? { required: t('common.required'), validate: (v) => Boolean(String(v || '').trim()) || t('common.required') } : {};
+  const missingAddress = isResident && !user?.address?.street;
 
   const onSubmit = async (values) => {
     try {
-      const { purok, street, city, province, ...rest } = values;
-      await api.patch('/users/me', { ...rest, address: { purok, street, city, province } });
+      const { street, city, ...rest } = values;
+      await api.patch('/users/me', { ...rest, address: { street: street.trim(), city: city.trim(), purok: '' } });
       await refreshMe();
       toast.success(t('profile.updated'));
     } catch (err) {
@@ -94,7 +101,12 @@ const Profile = () => {
 
         <div className="card animate-fadeIn p-6 lg:col-span-2">
           <h2 className="mb-4 font-display text-lg font-bold text-gray-900 dark:text-gray-50">{t('profile.edit')}</h2>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          {missingAddress && (
+            <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
+              {t('profile.addressMissing')}
+            </p>
+          )}
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">{t('service.firstName')}</label>
@@ -111,8 +123,17 @@ const Profile = () => {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">{t('auth.phone')}</label>
-                <input {...register('phone')} className="input-field" />
+                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">
+                  {t('auth.phone')} {isResident && <span className="text-red-500">*</span>}
+                </label>
+                <input
+                  inputMode="numeric"
+                  maxLength={isResident ? 11 : undefined}
+                  placeholder="09XXXXXXXXX"
+                  {...register('phone', isResident ? { ...required, pattern: { value: /^09\d{9}$/, message: t('reg.contactInvalid') } } : {})}
+                  className="input-field"
+                />
+                {errors.phone && <p className="mt-1 text-xs text-red-500">{errors.phone.message}</p>}
               </div>
               <div>
                 <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">{t('profile.occupation')}</label>
@@ -122,12 +143,18 @@ const Profile = () => {
 
             <div className="grid grid-cols-2 gap-3 border-t border-gray-100 pt-4 dark:border-gray-800">
               <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">{t('profile.purokStreet')}</label>
-                <input {...register('purok')} className="input-field" />
+                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">
+                  {t('reg.homeAddress')} {isResident && <span className="text-red-500">*</span>}
+                </label>
+                <input {...register('street', required)} placeholder={t('reg.homeAddressPh')} className="input-field" />
+                {errors.street && <p className="mt-1 text-xs text-red-500">{errors.street.message}</p>}
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">{t('profile.city')}</label>
-                <input {...register('city')} className="input-field" />
+                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">
+                  {t('profile.city')} {isResident && <span className="text-red-500">*</span>}
+                </label>
+                <input {...register('city', required)} className="input-field" />
+                {errors.city && <p className="mt-1 text-xs text-red-500">{errors.city.message}</p>}
               </div>
             </div>
 
