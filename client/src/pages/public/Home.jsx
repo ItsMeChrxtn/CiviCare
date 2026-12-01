@@ -13,8 +13,6 @@ import {
   FiMap,
   FiPhoneCall,
   FiArrowRight,
-  FiShield,
-  FiUsers,
   FiCheckCircle,
   FiUserPlus,
   FiGrid,
@@ -41,12 +39,6 @@ const FEATURES = [
   { icon: FiCalendar, title: 'Community Events', desc: 'Join events and get an attendance QR code to check in on the day.' },
   { icon: FiGift, title: 'Donations', desc: 'Pledge cash or relief goods for affected families and follow your pledge until it is distributed.' },
   { icon: FiMap, title: 'Evacuation Map', desc: "Evacuation centers, routes and emergency facilities around Medina's Compound." },
-];
-
-const STATS = [
-  { icon: FiUsers, label: 'Registered Residents', value: '2,500+' },
-  { icon: FiCheckCircle, label: 'Requests Processed', value: '8,000+' },
-  { icon: FiShield, label: 'Incidents Resolved', value: '95%' },
 ];
 
 const STEPS = [
@@ -191,7 +183,7 @@ const Home = () => {
         </div>
       </section>
 
-      {/* Services: waterfall/masonry columns + stats tile */}
+      {/* Services: waterfall/masonry columns */}
       <section className="mx-auto max-w-7xl px-4 pt-14 lg:px-8">
         <SectionHeading eyebrow="What You Can Do" title="Everything Your Barangay Needs" />
         <div className="mt-8 gap-4 [column-fill:_balance] sm:columns-2 lg:columns-3">
@@ -214,15 +206,6 @@ const Home = () => {
               <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">{f.desc}</p>
             </motion.div>
           ))}
-          <div className="card mb-4 break-inside-avoid space-y-3 bg-primary-700 p-5 text-white">
-            {STATS.map((s) => (
-              <div key={s.label} className="flex items-center gap-3">
-                <s.icon className="h-5 w-5 shrink-0 text-white/80" />
-                <span className="font-display text-xl font-bold">{s.value}</span>
-                <span className="text-sm text-white/80">{s.label}</span>
-              </div>
-            ))}
-          </div>
         </div>
       </section>
 
