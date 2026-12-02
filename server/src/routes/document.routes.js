@@ -16,7 +16,6 @@ router.get('/open', restrictTo(ROLES.RESIDENT), documentController.getOpenReques
 router.post('/', restrictTo(ROLES.RESIDENT), upload.single('validId'), documentController.createDocumentRequest);
 router.get('/', documentController.getAllDocuments);
 router.get('/:id', documentController.getDocument);
-router.patch('/:id/priority', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), requirePermission(PERMISSIONS.MANAGE_DOCUMENTS), documentController.setPriority);
 router.patch('/:id/process', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), requirePermission(PERMISSIONS.MANAGE_DOCUMENTS), documentController.markProcessing);
 router.patch('/:id/review', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), requirePermission(PERMISSIONS.MANAGE_DOCUMENTS), documentController.reviewDocument);
 router.patch('/:id/claim', restrictTo(ROLES.ADMIN, ROLES.OFFICIAL), requirePermission(PERMISSIONS.MANAGE_DOCUMENTS), documentController.markClaimed);

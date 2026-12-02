@@ -38,7 +38,7 @@ const FEATURES = [
   { icon: FiPhoneCall, title: 'Emergency Hub', desc: 'Current disaster alerts, the evacuation map and one-tap hotlines — open to everyone, no login needed.' },
   { icon: FiCalendar, title: 'Community Events', desc: 'Join events and get an attendance QR code to check in on the day.' },
   { icon: FiGift, title: 'Donations', desc: 'Pledge relief goods for affected families and follow your pledge until it is distributed.' },
-  { icon: FiMap, title: 'Evacuation Map', desc: "Evacuation centers, routes and emergency facilities around Medina's Compound." },
+  { icon: FiMap, title: 'Evacuation and Hazard Map', desc: "Evacuation centers, routes, emergency facilities and building hazards around Medina's Compound." },
 ];
 
 const STEPS = [

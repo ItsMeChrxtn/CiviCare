@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FiCamera, FiSearch } from 'react-icons/fi';
+import { FiCamera } from 'react-icons/fi';
 import QRScanner from '../../components/qr/QRScanner';
 
 /** Turns a scanned payload (verify URL or bare reference code) into an in-app verify route. */
@@ -16,7 +16,6 @@ const toVerifyPath = (text) => {
 const ScanVerify = () => {
   const navigate = useNavigate();
   const [scanning, setScanning] = useState(false);
-  const [code, setCode] = useState('');
   const [error, setError] = useState('');
 
   const handle = (text) => {
@@ -35,7 +34,7 @@ const ScanVerify = () => {
       <div className="card mt-8 p-6">
         {scanning ? (
           <>
-            <QRScanner onScan={handle} onError={() => setError('Camera unavailable. Allow camera access or enter the reference code below.')} />
+            <QRScanner onScan={handle} onError={() => setError('Camera unavailable. Allow camera access in your browser settings and try again.')} />
             <button onClick={() => setScanning(false)} className="btn-secondary mt-4">
               Stop camera
             </button>
@@ -46,22 +45,8 @@ const ScanVerify = () => {
           </button>
         )}
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            handle(code);
-          }}
-          className="mt-6 flex gap-2"
-        >
-          <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="or enter reference code, e.g. DOC-2026-000123" className="input-field" />
-          <button type="submit" className="btn-secondary shrink-0" aria-label="Verify">
-            <FiSearch />
-          </button>
-        </form>
         {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
-        <p className="mt-4 text-xs text-gray-400">
-          Documents issued by CiviCare carry a security code inside the QR, so a full check needs a scan. Typing the reference code only works for older documents.
-        </p>
+        <p className="mt-4 text-xs text-gray-400">Documents issued by CiviCare carry a security code inside the QR, so verification is done by scanning it.</p>
       </div>
     </div>
   );

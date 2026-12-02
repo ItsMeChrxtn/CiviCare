@@ -20,7 +20,6 @@ const documentSchema = new mongoose.Schema(
     },
 
     status: { type: String, enum: Object.values(DOCUMENT_STATUS), default: DOCUMENT_STATUS.PENDING },
-    priority: { type: String, enum: ['normal', 'urgent'], default: 'normal' },
 
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     reviewedAt: { type: Date },

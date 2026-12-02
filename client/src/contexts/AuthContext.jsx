@@ -12,6 +12,25 @@ const flagIdleLogout = () => {
   }
 };
 
+// Set on logout and cleared on login: a reload after logging out must not restore the session,
+// even if the logout request never reached the server.
+const LOGGED_OUT_KEY = 'civicare-logged-out';
+const setLoggedOut = (value) => {
+  try {
+    if (value) localStorage.setItem(LOGGED_OUT_KEY, '1');
+    else localStorage.removeItem(LOGGED_OUT_KEY);
+  } catch {
+    // storage unavailable: the server cookie alone decides
+  }
+};
+const isLoggedOut = () => {
+  try {
+    return localStorage.getItem(LOGGED_OUT_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
@@ -20,6 +39,7 @@ export const AuthProvider = ({ children }) => {
   const navigate = useNavigate();
 
   const logout = useCallback(async (silent = false) => {
+    setLoggedOut(true);
     try {
       await api.post('/auth/logout');
     } catch {
@@ -42,6 +62,11 @@ export const AuthProvider = ({ children }) => {
       if (sessionExpiredWhileAway()) {
         flagIdleLogout();
         await logout(true);
+        setIsLoading(false);
+        return;
+      }
+      if (isLoggedOut()) {
+        setUser(null);
         setIsLoading(false);
         return;
       }
@@ -71,6 +96,7 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     const { data } = await api.post('/auth/login', { email, password });
+    setLoggedOut(false);
     markActivity();
     setAccessToken(data.data.accessToken);
     setUser(data.data.user);

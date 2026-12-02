@@ -6,6 +6,7 @@ import { downloadFile } from '../../utils/download';
 import TrendLineChart from '../../components/charts/TrendLineChart';
 import BreakdownDoughnut from '../../components/charts/BreakdownDoughnut';
 import { CardSkeleton } from '../../components/common/Skeleton';
+import { documentLabel } from '../../utils/constants';
 
 const EXPORT_MODULES = ['incidents', 'documents', 'residents', 'donations', 'announcements', 'feedback'];
 const FORMAT_EXT = { excel: 'xlsx', csv: 'csv', pdf: 'pdf' };
@@ -45,7 +46,7 @@ const Reports = () => {
           <h2 className="mb-4 flex items-center gap-1.5 font-display font-bold text-gray-900 dark:text-gray-50">
             <FiBarChart2 className="h-4 w-4 text-primary-500" /> Documents by Type
           </h2>
-          {documentStats ? <BreakdownDoughnut groups={documentStats.byType} /> : <CardSkeleton />}
+          {documentStats ? <BreakdownDoughnut groups={documentStats.byType} labelFor={documentLabel} /> : <CardSkeleton />}
         </div>
         <div className="card card-hover animate-fadeIn p-5">
           <h2 className="mb-4 flex items-center gap-1.5 font-display font-bold text-gray-900 dark:text-gray-50">

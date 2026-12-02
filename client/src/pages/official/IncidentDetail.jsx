@@ -83,6 +83,7 @@ const IncidentDetail = () => {
 
   if (!incident) return <PageLoader />;
   const [lng, lat] = incident.location.coordinates;
+  const isResolved = incident.status === 'resolved';
 
   const handleAssign = async () => {
     if (!assignee) return toast.error('Select a responder first');
@@ -207,6 +208,18 @@ const IncidentDetail = () => {
               </p>
             </div>
           )}
+          {isResolved ? (
+            <div className="card flex items-start gap-3 p-5 text-sm">
+              <FiLock className="mt-0.5 h-4 w-4 shrink-0 text-primary-500" />
+              <div>
+                <p className="font-semibold text-gray-900 dark:text-gray-50">Report resolved</p>
+                <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  This report is closed. Its status and assigned responder can no longer be changed.
+                </p>
+              </div>
+            </div>
+          ) : (
+          <>
           <div className="card p-5">
             <h3 className="mb-3 flex items-center gap-1.5 font-display font-bold text-gray-900 dark:text-gray-50">
               <FiUserPlus className="h-4 w-4 text-primary-500" /> Assign Responder
@@ -242,6 +255,8 @@ const IncidentDetail = () => {
             <button onClick={handleStatusUpdate} disabled={busy} className="btn-primary mt-3 w-full">Update Status</button>
             <p className="mt-2 text-[11px] text-gray-400">The reporter receives an SMS and in-app notification on every status change.</p>
           </div>
+          </>
+          )}
 
           <InternalNotes incidentId={id} notes={incident.internalNotes} onAdded={load} />
         </div>

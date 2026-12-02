@@ -6,6 +6,7 @@ import useSetting from '../../hooks/useSetting';
 import useSocketEvent from '../../hooks/useSocketEvent';
 import useWeather from '../../hooks/useWeather';
 import { usePreferences } from '../../contexts/PreferencesContext';
+import { useAuth } from '../../contexts/AuthContext';
 import HazardMap, { HazardLegend } from '../../components/map/HazardMap';
 import HotlineIcon from '../../components/common/HotlineIcon';
 import { DEFAULT_MAP_CENTER } from '../../utils/constants';
@@ -160,6 +161,7 @@ const Panel = ({ title, children, className = '', titleClass = '' }) => (
 
 const EmergencyHub = () => {
   const { t, lang } = usePreferences();
+  const { user } = useAuth();
   const { pathname, hash } = useLocation();
   const inPortal = pathname.startsWith('/resident');
   const [general] = useSetting('general');
@@ -243,7 +245,7 @@ const EmergencyHub = () => {
           </ul>
         </section>
 
-        <div className="order-4 space-y-4 xl:order-none xl:col-start-2 xl:row-start-1">
+        <div className={`order-4 space-y-4 xl:order-none xl:col-start-2 xl:row-start-1 ${user ? '' : 'md:col-span-2 xl:col-span-2'}`}>
           <Panel>
             <p className="flex items-center gap-1 text-sm font-semibold text-red-600">
               <FiMapPin /> Noveleta, Cavite
@@ -297,6 +299,8 @@ const EmergencyHub = () => {
           </Panel>
         </div>
 
+        {/* Panel revision: the preparedness checklist is for signed-in users only. */}
+        {user && (
         <Panel
           title={t('hub.prepCenter')}
           className="order-5 md:col-span-2 xl:order-none xl:col-span-1 xl:col-start-3 xl:row-start-1"
@@ -348,6 +352,7 @@ const EmergencyHub = () => {
             })}
           </div>
         </Panel>
+        )}
 
         <Panel title={t('hub.legend')} className="order-6 xl:order-none xl:col-start-4 xl:row-start-1">
           <HazardLegend />

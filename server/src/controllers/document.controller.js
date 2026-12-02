@@ -78,7 +78,7 @@ const getOpenRequests = catchAsync(async (req, res) => {
 
 // @route POST /api/documents (resident requests one or more documents in a single submission)
 const createDocumentRequest = catchAsync(async (req, res) => {
-  const { purpose, priority } = req.body;
+  const { purpose } = req.body;
   const types = [...new Set(parseTypes(req.body))];
   if (!types.length) throw ApiError.badRequest('Please choose at least one document to request.');
   const requestable = await getRequestableTypes();
@@ -119,7 +119,6 @@ const createDocumentRequest = catchAsync(async (req, res) => {
         purpose: purpose.trim(),
         details,
         validId,
-        priority: priority === 'urgent' ? 'urgent' : 'normal',
         fee: 0, // documents are issued free of charge
       })
     );
@@ -354,15 +353,6 @@ const reviewDocument = catchAsync(async (req, res) => {
   res.status(200).json(new ApiResponse(200, document, 'Document approved and generated successfully'));
 });
 
-// @route PATCH /api/documents/:id/priority (official triage: normal | urgent)
-const setPriority = catchAsync(async (req, res) => {
-  const { priority } = req.body;
-  if (!['normal', 'urgent'].includes(priority)) throw ApiError.badRequest('Priority must be normal or urgent');
-  const document = await Document.findByIdAndUpdate(req.params.id, { priority }, { new: true });
-  if (!document) throw ApiError.notFound('Service request not found');
-  res.status(200).json(new ApiResponse(200, document, `Priority set to ${priority}`));
-});
-
 // @route PATCH /api/documents/:id/claim (official marks as claimed in person)
 const markClaimed = catchAsync(async (req, res) => {
   const document = await Document.findById(req.params.id);
@@ -440,7 +430,18 @@ const getDocumentStats = catchAsync(async (_req, res) => {
 
   const [byStatus, byType, total, approvedToday, processedThisMonth] = await Promise.all([
     Document.aggregate([{ $match: { isArchived: false } }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
-    Document.aggregate([{ $match: { isArchived: false } }, { $group: { _id: '$type', count: { $sum: 1 } } }]),
+    // The Barangay Certificate replaced the Barangay Clearance, so older clearance requests count under it
+    // instead of showing as a second, duplicate slice in the chart.
+    Document.aggregate([
+      { $match: { isArchived: false } },
+      {
+        $group: {
+          _id: { $cond: [{ $eq: ['$type', DOCUMENT_TYPE.BARANGAY_CLEARANCE] }, DOCUMENT_TYPE.BARANGAY_CERTIFICATE, '$type'] },
+          count: { $sum: 1 },
+        },
+      },
+      { $sort: { count: -1 } },
+    ]),
     Document.countDocuments({ isArchived: false }),
     Document.countDocuments({ issuedAt: { $gte: startOfDay } }),
     Document.countDocuments({ reviewedAt: { $gte: startOfMonth } }),
@@ -477,7 +478,6 @@ module.exports = {
   getAllDocuments,
   getDocument,
   markProcessing,
-  setPriority,
   reviewDocument,
   markClaimed,
   verifyDocument,

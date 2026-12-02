@@ -108,11 +108,6 @@ const Documents = () => {
               </option>
             ))}
           </select>
-          <select onChange={(e) => updateFilters({ priority: e.target.value || undefined })} className="input-field w-auto !py-1.5" aria-label="Priority">
-            <option value="">All priorities</option>
-            <option value="urgent">Urgent</option>
-            <option value="normal">Normal</option>
-          </select>
           <input type="search" placeholder="Search request ID or purpose" onChange={(e) => updateFilters({ search: e.target.value || undefined })} className="input-field w-auto !py-1.5" />
           <Link to="/verify" target="_blank" className="btn-secondary ml-auto !py-1.5">
             <FiCamera /> Scan &amp; verify QR
@@ -121,14 +116,14 @@ const Documents = () => {
 
         {isLoading ? (
           <div className="p-5">
-            <TableSkeleton cols={7} />
+            <TableSkeleton cols={6} />
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="text-xs uppercase tracking-wide text-gray-500">
                 <tr>
-                  {['Request ID', 'Document Type', 'Applicant', 'Submitted', 'Priority', 'Status', 'Actions'].map((h) => (
+                  {['Request ID', 'Document Type', 'Applicant', 'Submitted', 'Status', 'Actions'].map((h) => (
                     <th key={h} className="px-5 py-3 font-semibold">
                       {h}
                     </th>
@@ -138,7 +133,7 @@ const Documents = () => {
               <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                 {rows.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-5 py-10 text-center text-gray-400">
+                    <td colSpan={6} className="px-5 py-10 text-center text-gray-400">
                       No service requests found.
                     </td>
                   </tr>
@@ -151,9 +146,6 @@ const Documents = () => {
                       {[r.details?.firstName, r.details?.lastName].filter(Boolean).join(' ') || `${r.requestedBy?.firstName} ${r.requestedBy?.lastName}`}
                     </td>
                     <td className="px-5 py-4">{format(new Date(r.createdAt), 'MMM dd, yyyy')}</td>
-                    <td className="px-5 py-4">
-                      <Badge status={r.priority || 'normal'} />
-                    </td>
                     <td className="px-5 py-4">
                       <Badge status={r.status} />
                     </td>
@@ -185,15 +177,6 @@ const Documents = () => {
           <div className="space-y-4 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <Badge status={selected.status} />
-              <select
-                value={selected.priority || 'normal'}
-                onChange={(e) => act(() => api.patch(`/documents/${selected._id}/priority`, { priority: e.target.value }), 'Priority updated')}
-                className="input-field w-auto !py-1 text-xs"
-                aria-label="Priority"
-              >
-                <option value="normal">Normal priority</option>
-                <option value="urgent">Urgent</option>
-              </select>
               {selected.requestedBy?.isRbiVerified ? (
                 <span className="badge bg-emerald-100 text-emerald-700">RBI verified</span>
               ) : (

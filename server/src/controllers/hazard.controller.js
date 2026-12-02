@@ -5,6 +5,37 @@ const Hazard = require('../models/Hazard');
 const { archiveDocument, restoreDocument } = require('../services/archive.service');
 const { HAZARD_LAYER } = require('../config/constants');
 
+// Fields an official may set; createdBy / isArchived are never taken from the request.
+const EDITABLE = [
+  'layer', 'name', 'description', 'geometry', 'capacity', 'contactPerson', 'contactNumber', 'isActive',
+  'buildingType', 'hazardTypes', 'hazardLevel', 'safetyNote', 'infoSource', 'assessedAt',
+];
+const BUILDING_FIELDS = ['buildingType', 'hazardTypes', 'hazardLevel', 'safetyNote', 'infoSource', 'assessedAt'];
+
+/** Picks the editable fields and checks what a building hazard needs. `current` is the saved feature on edit. */
+const cleanHazard = (body, current = {}) => {
+  const data = {};
+  EDITABLE.forEach((key) => {
+    if (body[key] !== undefined) data[key] = body[key] === '' ? undefined : body[key];
+  });
+  if (Array.isArray(data.hazardTypes)) data.hazardTypes = [...new Set(data.hazardTypes)];
+
+  const layer = data.layer || current.layer;
+  if (layer === HAZARD_LAYER.BUILDING_HAZARD) {
+    const merged = { ...current, ...data };
+    const type = (data.geometry || current.geometry)?.type;
+    if (type && type !== 'Point') throw ApiError.badRequest('A building hazard is placed as a single point on the map.');
+    if (!merged.hazardLevel) throw ApiError.badRequest('Choose the hazard level (low, moderate or high).');
+    if (!merged.hazardTypes?.length) throw ApiError.badRequest('Choose at least one hazard type.');
+  } else if (data.layer) {
+    // Moving a feature off the building layer drops the building details.
+    BUILDING_FIELDS.forEach((key) => {
+      data[key] = undefined;
+    });
+  }
+  return data;
+};
+
 // @route GET /api/hazards (public - powers the Hazard Map + Emergency Hub evacuation map)
 const getAllHazards = catchAsync(async (req, res) => {
   const layers = Object.values(HAZARD_LAYER);
@@ -23,14 +54,19 @@ const getHazard = catchAsync(async (req, res) => {
 
 // @route POST /api/hazards (official/admin)
 const createHazard = catchAsync(async (req, res) => {
-  const hazard = await Hazard.create({ ...req.body, createdBy: req.user._id });
+  const hazard = await Hazard.create({ ...cleanHazard(req.body), createdBy: req.user._id });
   res.status(201).json(new ApiResponse(201, hazard, 'Hazard map feature added successfully'));
 });
 
 // @route PATCH /api/hazards/:id
 const updateHazard = catchAsync(async (req, res) => {
-  const hazard = await Hazard.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
-  if (!hazard) throw ApiError.notFound('Hazard feature not found');
+  const current = await Hazard.findById(req.params.id).lean();
+  if (!current || current.isArchived) throw ApiError.notFound('Hazard feature not found');
+  const data = cleanHazard(req.body, current);
+  const unset = Object.keys(data).filter((key) => data[key] === undefined);
+  unset.forEach((key) => delete data[key]);
+  const update = unset.length ? { $set: data, $unset: Object.fromEntries(unset.map((key) => [key, 1])) } : { $set: data };
+  const hazard = await Hazard.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
   res.status(200).json(new ApiResponse(200, hazard, 'Hazard map feature updated'));
 });
 

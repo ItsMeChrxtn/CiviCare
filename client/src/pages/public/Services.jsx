@@ -6,7 +6,7 @@ const SERVICES = [
   { icon: FiAlertTriangle, title: 'Incident Reporting', desc: 'Report fires, floods, accidents, and other incidents with geo-tagged location and photo evidence. Track status from Pending to Resolved.' },
   { icon: FiFileText, title: 'Document Requests', desc: 'Request official barangay documents online, then claim the printed, QR-verifiable copy at the Barangay Hall once it is ready.', documents: true },
   { icon: FiCalendar, title: 'Community Events', desc: 'Browse and register for barangay events. Joining gives you an attendance QR code that staff scan to record your attendance.' },
-  { icon: FiMap, title: 'Evacuation Map', desc: 'View an interactive map of evacuation centers, evacuation routes, safe areas, and emergency facilities.' },
+  { icon: FiMap, title: 'Evacuation and Hazard Map', desc: 'View an interactive map of evacuation centers, evacuation routes, safe areas, emergency facilities, and building hazards.' },
   { icon: FiPhoneCall, title: 'Emergency Hub', desc: 'Access disaster guides (flood, fire, earthquake, typhoon), hotline directories, and evacuation maps in one place.' },
   { icon: FiMessageSquare, title: 'Feedback & FAQ', desc: 'Submit feedback or complaints and find answers to common questions in the FAQ.' },
 ];

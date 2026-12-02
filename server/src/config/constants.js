@@ -104,7 +104,13 @@ const HAZARD_LAYER = Object.freeze({
   HEALTH_CENTER: 'health_center',
   FIRE_STATION: 'fire_station',
   POLICE_STATION: 'police_station',
+  BUILDING_HAZARD: 'building_hazard',
 });
+
+// Building Hazards layer (Evacuation and Hazard Map).
+const BUILDING_TYPES = Object.freeze(['school', 'chapel', 'barangay_hall', 'house_cluster', 'other']);
+const BUILDING_HAZARD_TYPES = Object.freeze(['flood_prone', 'fire_risk', 'structurally_weak', 'fault_line', 'landslide_area']);
+const BUILDING_HAZARD_LEVELS = Object.freeze(['low', 'moderate', 'high']);
 
 const NOTIFICATION_TYPE = Object.freeze({
   INCIDENT: 'incident',
@@ -169,6 +175,9 @@ module.exports = {
   DONATION_CONDITION,
   EVENT_STATUS,
   HAZARD_LAYER,
+  BUILDING_TYPES,
+  BUILDING_HAZARD_TYPES,
+  BUILDING_HAZARD_LEVELS,
   NOTIFICATION_TYPE,
   PERMISSIONS,
 };

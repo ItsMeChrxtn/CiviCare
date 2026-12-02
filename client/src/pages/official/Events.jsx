@@ -47,7 +47,12 @@ const Events = () => {
   const onSubmit = async (values) => {
     try {
       const formData = new FormData();
-      Object.entries(values).forEach(([key, val]) => formData.append(key, val));
+      // datetime-local gives wall-clock time with no zone; send it as an absolute ISO time so the
+      // server (running in UTC) does not shift it by 8 hours.
+      Object.entries(values).forEach(([key, val]) => {
+        const isDate = (key === 'startDate' || key === 'endDate') && val;
+        formData.append(key, isDate ? new Date(val).toISOString() : val);
+      });
       if (coverImage) formData.append('coverImage', coverImage);
 
       if (modalItem?._id) {

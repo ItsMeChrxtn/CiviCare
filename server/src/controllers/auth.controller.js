@@ -6,7 +6,7 @@ const ApiResponse = require('../utils/ApiResponse');
 const User = require('../models/User');
 const PendingRegistration = require('../models/PendingRegistration');
 const { ROLES, NOTIFICATION_TYPE, LOGIN_LOCKOUT } = require('../config/constants');
-const { issueAuthTokens, generateAccessToken, generateResetToken } = require('../utils/generateTokens');
+const { issueAuthTokens, clearAuthCookie, generateAccessToken, generateResetToken } = require('../utils/generateTokens');
 const { uploadBuffer } = require('../services/cloudinary.service');
 const { notifyRole } = require('../services/notification.service');
 const { assertApproved } = require('../middleware/auth');
@@ -252,7 +252,7 @@ const refreshToken = catchAsync(async (req, res) => {
 
 // @route POST /api/auth/logout
 const logout = catchAsync(async (req, res) => {
-  res.clearCookie('refreshToken', { path: '/api/auth' });
+  clearAuthCookie(res);
   res.status(200).json(new ApiResponse(200, null, 'Logged out successfully'));
 });
 

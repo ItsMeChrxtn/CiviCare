@@ -7,7 +7,13 @@ const { PERMISSIONS, ROLES } = require('../config/constants');
  * may do. The super admin itself always has every permission and can't be restricted.
  */
 const ALL_PERMISSIONS = Object.values(PERMISSIONS);
+// Display names that differ from the key (the chatbot became an FAQ page; the key stays for older roles).
+const LABEL_OVERRIDES = {
+  [PERMISSIONS.MANAGE_CHATBOT]: 'Manage FAQ',
+  [PERMISSIONS.BROADCAST_SMS]: 'Broadcast SMS',
+};
 const labelFor = (key) =>
+  LABEL_OVERRIDES[key] ||
   key
     .split('_')
     .map((w) => w[0].toUpperCase() + w.slice(1))
@@ -43,6 +49,8 @@ const ensurePermissions = async () => {
   if (missing.length) {
     await Permission.insertMany(missing.map((key) => ({ key, label: labelFor(key), group: key.split('_')[0] })), { ordered: false }).catch(() => {});
   }
+  // Permissions created before a rename keep their old label in the database; bring them up to date.
+  await Promise.all(Object.entries(LABEL_OVERRIDES).map(([key, label]) => Permission.updateOne({ key }, { label })));
   const docs = await Permission.find().select('_id key').lean();
   const idsOf = (keys) => docs.filter((p) => keys.includes(p.key)).map((p) => p._id);
 

@@ -225,6 +225,7 @@ const assignIncident = catchAsync(async (req, res) => {
   const { assignedTo } = req.body;
   const incident = await Incident.findById(req.params.id);
   if (!incident) throw ApiError.notFound('Incident not found');
+  if (incident.status === INCIDENT_STATUS.RESOLVED) throw ApiError.badRequest('This report is already resolved and can no longer be reassigned');
 
   const responder = await User.findById(assignedTo).select('firstName lastName phone');
   if (!responder) throw ApiError.badRequest('Responder not found');
@@ -284,6 +285,7 @@ const updateIncidentStatus = catchAsync(async (req, res) => {
 
   const incident = await Incident.findById(req.params.id);
   if (!incident) throw ApiError.notFound('Incident not found');
+  if (incident.status === INCIDENT_STATUS.RESOLVED) throw ApiError.badRequest('This report is already resolved and its status can no longer be changed');
 
   incident.status = status;
   incident.statusHistory.push({ status, note, updatedBy: req.user._id });
